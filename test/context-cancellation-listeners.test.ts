@@ -54,3 +54,18 @@ await test("portable cancellation fallback cleans completed generation bindings"
   assert.equal(joined.reason, reason);
   assert.equal(getEventListeners(parent.signal, "abort").length, 0);
 });
+
+await test("portable composition supports isolates without the AbortSignal global", (t) => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "AbortSignal");
+  assert.ok(descriptor);
+  Reflect.deleteProperty(globalThis, "AbortSignal");
+  t.after(() => Object.defineProperty(globalThis, "AbortSignal", descriptor));
+  const parent = new AbortController();
+  const external = new AbortController();
+  const combined = combineAbortSignals([parent.signal, external.signal]);
+  const reason = new Error("workflow cancelled");
+  external.abort(reason);
+  assert.equal(combined.aborted, true);
+  assert.equal(combined.reason, reason);
+  assert.equal(getEventListeners(parent.signal, "abort").length, 0);
+});
