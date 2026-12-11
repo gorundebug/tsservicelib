@@ -21,7 +21,8 @@ async function withConnection(context, db, execute) {
         const abort = () => {
             // PostgresDialect uses its official controlClient, outside the busy pool.
             // The fallback is part of the public Kysely connection contract.
-            cancellation ??= connection.cancelQuery?.((run) => executor.provideConnection(run)) ?? Promise.resolve();
+            cancellation ??=
+                connection.cancelQuery?.((run) => executor.provideConnection(run)) ?? Promise.resolve();
             // Observe immediately; the original promise is still awaited in finally.
             void cancellation.catch(() => undefined);
         };
@@ -46,24 +47,24 @@ async function withConnection(context, db, execute) {
 export function makeRowsEndpointConsumer(stream, db, handler, fetchSize = 256, options = {}) {
     if (!Number.isSafeInteger(fetchSize) || fetchSize <= 0)
         throw new Error("Query fetchSize must be a positive integer");
-    return makeEndpointConsumer(stream, handler, async (context, state, value, out) => {
-        const query = await handler.buildQuery(context, state, value, db);
+    return makeEndpointConsumer(stream, handler, async (context, sc, state, value) => {
+        const query = await handler.buildQuery(context, sc, state, value, db);
         await withConnection(context, db, async (connection) => {
             for await (const result of connection.streamQuery(query, fetchSize)) {
                 for (const row of result.rows) {
                     context.signal().throwIfAborted();
-                    await handler.handleRow(context, state, row, out);
+                    await handler.handleRow(context, sc, state, row);
                 }
             }
         });
     }, options);
 }
 export function makeExecuteEndpointConsumer(stream, db, handler, options = {}) {
-    return makeEndpointConsumer(stream, handler, async (context, state, value, out) => {
-        const query = await handler.buildQuery(context, state, value, db);
+    return makeEndpointConsumer(stream, handler, async (context, sc, state, value) => {
+        const query = await handler.buildQuery(context, sc, state, value, db);
         // Native autocommit finishes before application mapping. No write replay.
         const result = await withConnection(context, db, (connection) => connection.executeQuery(query));
-        await handler.handleResult(context, state, result, out);
+        await handler.handleResult(context, sc, state, result);
     }, options);
 }
 export { Connector, makeConnector } from "./connector.js";

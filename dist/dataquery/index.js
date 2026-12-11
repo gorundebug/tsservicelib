@@ -1,6 +1,12 @@
 import { endpointMetrics } from "./metrics.js";
 import { FunctionCollector } from "../runtime/collector.js";
+import { makeSinkStreamContext } from "../runtime/data-sink.js";
+export { SinkStreamContext as StreamContext } from "../runtime/data-sink.js";
 import { errorFromUnknown } from "../runtime/errors.js";
+// JavaScript handlers may violate the typed contract; retain the boundary guard.
+function hasRequestContext(value) {
+    return value !== undefined && value !== null;
+}
 export function makeEndpointConsumer(stream, handler, execute, options = {}) {
     const timeout = options.operationTimeoutMs ?? 0;
     if (!Number.isSafeInteger(timeout) || timeout < 0 || timeout > 2147483647) {
@@ -13,18 +19,22 @@ export function makeEndpointConsumer(stream, handler, execute, options = {}) {
             telemetry?.requests.inc(context);
             telemetry?.active.inc();
             const out = new FunctionCollector(telemetry === undefined
-                ? (ctx, result) => stream.consumeResult(ctx, result)
-                : (ctx, result) => { telemetry.results.inc(ctx); return stream.consumeResult(ctx, result); });
-            const errors = new FunctionCollector((ctx, error) => stream.errorStream().emit(ctx, error));
+                ? (_ctx, result) => stream.consumeResult(context, result)
+                : (ctx, result) => {
+                    telemetry.results.inc(ctx);
+                    return stream.consumeResult(context, result);
+                });
+            const errors = new FunctionCollector((_ctx, error) => stream.errorStream().emit(context, error));
+            const sc = makeSinkStreamContext(stream, out, errors);
             let handlerContext = context;
             let state;
             let error;
             let cancelled = false;
             try {
                 try {
-                    const begun = await handler.beginRequest(context, stream);
+                    const begun = await handler.beginRequest(context, sc);
                     state = begun.state;
-                    if (begun.context === undefined || begun.context === null) {
+                    if (!hasRequestContext(begun.context)) {
                         error = begun.error ?? new Error("Query beginRequest returned no context");
                     }
                     else {
@@ -34,11 +44,12 @@ export function makeEndpointConsumer(stream, handler, execute, options = {}) {
                     if (error === undefined) {
                         handlerContext.signal().throwIfAborted();
                         const scope = timeout > 0 ? new AbortController() : undefined;
-                        const operationContext = scope === undefined ? handlerContext
+                        const operationContext = scope === undefined
+                            ? handlerContext
                             : handlerContext.withExternalCancellation(scope.signal).bounded(timeout);
                         try {
                             operationContext.signal().throwIfAborted();
-                            await execute(operationContext, begun.state, value, out);
+                            await execute(operationContext, sc, begun.state, value);
                             operationContext.signal().throwIfAborted();
                         }
                         catch (cause) {
@@ -55,7 +66,7 @@ export function makeEndpointConsumer(stream, handler, execute, options = {}) {
                 catch (cause) {
                     error = errorFromUnknown(cause);
                 }
-                await handler.endRequest(handlerContext, stream, state, error, out, errors);
+                await handler.endRequest(handlerContext, sc, error, state);
             }
             finally {
                 if (telemetry !== undefined && started !== undefined) {

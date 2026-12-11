@@ -2,18 +2,50 @@ import type { CompiledQuery, DatabaseConnection, Kysely, QueryResult } from "kys
 import type { EndpointHandler, QueryOptions } from "../index.js";
 import { makeEndpointConsumer } from "../index.js";
 import type { QueryStream } from "../../operators/query.js";
-import type { Collector } from "../../runtime/collector.js";
+import type { StreamContext } from "../index.js";
 import type { MessageContext } from "../../runtime/context.js";
 import type { Completion, Consumer } from "../../runtime/stream.js";
 
-export interface RowsHandler<DB, HandlerState, T, Row, R, E> extends EndpointHandler<HandlerState, R, E> {
+export interface RowsHandler<DB, HandlerState, T, Row, R, E> extends EndpointHandler<
+  HandlerState,
+  T,
+  R,
+  E
+> {
   /** Compile a Kysely expression (or sql template) with separate parameters. */
-  buildQuery(context: MessageContext, state: HandlerState, value: T, db: Kysely<DB>): CompiledQuery<Row> | Promise<CompiledQuery<Row>>;
-  handleRow(context: MessageContext, state: HandlerState, row: Row, out: Collector<R>): Completion;
+  buildQuery(
+    context: MessageContext,
+    sc: StreamContext<T, R, E>,
+    state: HandlerState,
+    value: T,
+    db: Kysely<DB>
+  ): CompiledQuery<Row> | Promise<CompiledQuery<Row>>;
+  handleRow(
+    context: MessageContext,
+    sc: StreamContext<T, R, E>,
+    state: HandlerState,
+    row: Row
+  ): Completion;
 }
-export interface ExecuteHandler<DB, HandlerState, T, Row, R, E> extends EndpointHandler<HandlerState, R, E> {
-  buildQuery(context: MessageContext, state: HandlerState, value: T, db: Kysely<DB>): CompiledQuery<Row> | Promise<CompiledQuery<Row>>;
-  handleResult(context: MessageContext, state: HandlerState, result: QueryResult<Row>, out: Collector<R>): Completion;
+export interface ExecuteHandler<DB, HandlerState, T, Row, R, E> extends EndpointHandler<
+  HandlerState,
+  T,
+  R,
+  E
+> {
+  buildQuery(
+    context: MessageContext,
+    sc: StreamContext<T, R, E>,
+    state: HandlerState,
+    value: T,
+    db: Kysely<DB>
+  ): CompiledQuery<Row> | Promise<CompiledQuery<Row>>;
+  handleResult(
+    context: MessageContext,
+    sc: StreamContext<T, R, E>,
+    state: HandlerState,
+    result: QueryResult<Row>
+  ): Completion;
 }
 
 /** Keep native work and its cancellation inside the request lifetime.
@@ -22,7 +54,9 @@ export interface ExecuteHandler<DB, HandlerState, T, Row, R, E> extends Endpoint
  * before returning, so EndRequest cannot race a still-running cursor.
  */
 async function withConnection<DB, Result>(
-  context: MessageContext, db: Kysely<DB>, execute: (connection: DatabaseConnection) => Promise<Result>
+  context: MessageContext,
+  db: Kysely<DB>,
+  execute: (connection: DatabaseConnection) => Promise<Result>
 ): Promise<Result> {
   const signal = context.signal();
   signal.throwIfAborted();
@@ -40,7 +74,8 @@ async function withConnection<DB, Result>(
     const abort = (): void => {
       // PostgresDialect uses its official controlClient, outside the busy pool.
       // The fallback is part of the public Kysely connection contract.
-      cancellation ??= connection.cancelQuery?.((run) => executor.provideConnection(run)) ?? Promise.resolve();
+      cancellation ??=
+        connection.cancelQuery?.((run) => executor.provideConnection(run)) ?? Promise.resolve();
       // Observe immediately; the original promise is still awaited in finally.
       void cancellation.catch(() => undefined);
     };
@@ -61,31 +96,51 @@ async function withConnection<DB, Result>(
 }
 
 export function makeRowsEndpointConsumer<DB, HandlerState, T, Row, R, E>(
-  stream: QueryStream<T, R, E>, db: Kysely<DB>, handler: RowsHandler<DB, HandlerState, T, Row, R, E>, fetchSize = 256, options: QueryOptions = {}
+  stream: QueryStream<T, R, E>,
+  db: Kysely<DB>,
+  handler: RowsHandler<DB, HandlerState, T, Row, R, E>,
+  fetchSize = 256,
+  options: QueryOptions = {}
 ): Consumer<T> {
-  if (!Number.isSafeInteger(fetchSize) || fetchSize <= 0) throw new Error("Query fetchSize must be a positive integer");
-  return makeEndpointConsumer(stream, handler, async (context, state, value, out) => {
-    const query = await handler.buildQuery(context, state, value, db);
-    await withConnection(context, db, async (connection) => {
-      for await (const result of connection.streamQuery<Row>(query, fetchSize)) {
-        for (const row of result.rows) {
-          context.signal().throwIfAborted();
-          await handler.handleRow(context, state, row, out);
+  if (!Number.isSafeInteger(fetchSize) || fetchSize <= 0)
+    throw new Error("Query fetchSize must be a positive integer");
+  return makeEndpointConsumer(
+    stream,
+    handler,
+    async (context, sc, state, value) => {
+      const query = await handler.buildQuery(context, sc, state, value, db);
+      await withConnection(context, db, async (connection) => {
+        for await (const result of connection.streamQuery<Row>(query, fetchSize)) {
+          for (const row of result.rows) {
+            context.signal().throwIfAborted();
+            await handler.handleRow(context, sc, state, row);
+          }
         }
-      }
-    });
-  }, options);
+      });
+    },
+    options
+  );
 }
 
 export function makeExecuteEndpointConsumer<DB, HandlerState, T, Row, R, E>(
-  stream: QueryStream<T, R, E>, db: Kysely<DB>, handler: ExecuteHandler<DB, HandlerState, T, Row, R, E>, options: QueryOptions = {}
+  stream: QueryStream<T, R, E>,
+  db: Kysely<DB>,
+  handler: ExecuteHandler<DB, HandlerState, T, Row, R, E>,
+  options: QueryOptions = {}
 ): Consumer<T> {
-  return makeEndpointConsumer(stream, handler, async (context, state, value, out) => {
-    const query = await handler.buildQuery(context, state, value, db);
-    // Native autocommit finishes before application mapping. No write replay.
-    const result = await withConnection(context, db, (connection) => connection.executeQuery<Row>(query));
-    await handler.handleResult(context, state, result, out);
-  }, options);
+  return makeEndpointConsumer(
+    stream,
+    handler,
+    async (context, sc, state, value) => {
+      const query = await handler.buildQuery(context, sc, state, value, db);
+      // Native autocommit finishes before application mapping. No write replay.
+      const result = await withConnection(context, db, (connection) =>
+        connection.executeQuery<Row>(query)
+      );
+      await handler.handleResult(context, sc, state, result);
+    },
+    options
+  );
 }
 
 export { Connector, makeConnector } from "./connector.js";
