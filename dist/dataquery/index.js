@@ -30,6 +30,7 @@ export function makeEndpointConsumer(stream, handler, execute, options = {}) {
             let state;
             let error;
             let cancelled = false;
+            let began = false;
             try {
                 try {
                     const begun = await handler.beginRequest(context, sc);
@@ -42,6 +43,7 @@ export function makeEndpointConsumer(stream, handler, execute, options = {}) {
                         error = begun.error;
                     }
                     if (error === undefined) {
+                        began = true;
                         handlerContext.signal().throwIfAborted();
                         const scope = timeout > 0 ? new AbortController() : undefined;
                         const operationContext = scope === undefined
@@ -66,7 +68,8 @@ export function makeEndpointConsumer(stream, handler, execute, options = {}) {
                 catch (cause) {
                     error = errorFromUnknown(cause);
                 }
-                await handler.endRequest(handlerContext, sc, error, state);
+                if (began)
+                    await handler.endRequest(handlerContext, sc, error, state);
             }
             finally {
                 if (telemetry !== undefined && started !== undefined) {

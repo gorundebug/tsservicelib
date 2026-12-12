@@ -199,7 +199,7 @@ await test(
         assert.equal(error, undefined);
         assert.ok(state);
         ends++;
-        await sc.collect(context, "late-work");
+        await sc.collect(owner, "late-work"); // Cleanup cancels work, not the queued completion.
         state.cancel();
       }
     };
@@ -221,7 +221,7 @@ await test(
       await invocation;
       await pool.stop(owner);
     }
-    assert.equal(deliveries, 1, "EndRequest reopened admission");
+    assert.equal(deliveries, 2, "EndRequest lost its collector");
   }
 );
 
@@ -257,11 +257,11 @@ for (const mode of ["begin", "consume", "cancel", "deadline"] as const) {
       }
     });
     await assert.rejects(Promise.resolve(consumer.consume(parent, trigger)));
-    assert.equal(ends, 1);
+    assert.equal(ends, mode === "begin" ? 0 : 1);
     assert.equal(consumes, mode === "begin" || mode === "deadline" ? 0 : 1);
     assert.equal(parent.cancelled(), false);
     await result.emit(parent, "late-result");
-    assert.equal(ends, 1);
+    assert.equal(ends, mode === "begin" ? 0 : 1);
   });
 }
 

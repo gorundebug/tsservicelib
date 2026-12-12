@@ -3,7 +3,7 @@ import { type SinkStreamContext as StreamContext } from "../runtime/data-sink.js
 export { SinkStreamContext as StreamContext } from "../runtime/data-sink.js";
 import type { MessageContext } from "../runtime/context.js";
 import type { Completion, Consumer } from "../runtime/stream.js";
-/** Per-invocation state; initial failure still reaches endRequest exactly once. */
+/** Per-invocation state; begin failure skips execute and endRequest. */
 export interface BeginRequest<HandlerState> {
     readonly context: MessageContext;
     readonly state: HandlerState;
@@ -11,7 +11,7 @@ export interface BeginRequest<HandlerState> {
 }
 export interface EndpointHandler<HandlerState, T, R, E> {
     beginRequest(context: MessageContext, sc: StreamContext<T, R, E>): BeginRequest<HandlerState> | Promise<BeginRequest<HandlerState>>;
-    /** state is undefined only when beginRequest threw before returning it.
+    /** Called once after successful beginRequest; failed begin owns partial cleanup.
      * Emit application completion through sc.collect, and mapped failures through sc.errorCollect.
      * The SDK supplies sc in every callback; do not retain it in request state.
      */

@@ -165,16 +165,16 @@ await test("Query lifecycle passes the ordinary out to endRequest, including fai
     const abort = new AbortController();
     if (mode === "cancel") abort.abort(failure);
     await source.emit(new MessageContext(abort.signal), "request");
-    assert.equal(ends, 1, mode);
+    assert.equal(ends, mode === "begin" ? 0 : 1, mode);
     assert.equal(executions, mode === "begin" || mode === "cancel" ? 0 : 1, mode);
     assert.deepEqual(
       results.values,
-      mode === "many" ? [1, 2, 99] : mode === "partial" ? [1, 99] : [99],
+      mode === "begin" ? [] : mode === "many" ? [1, 2, 99] : mode === "partial" ? [1, 99] : [99],
       mode
     );
     assert.deepEqual(
       failures.values,
-      mode === "partial" || mode === "begin" || mode === "cancel" ? [failure] : [],
+      mode === "partial" || mode === "cancel" ? [failure] : [],
       mode
     );
   }

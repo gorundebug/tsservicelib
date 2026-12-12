@@ -19,19 +19,19 @@ export async function runScheduleRequest<State, T, R, E, Result>(
   consume: (context: MessageContext, sc: StreamContext<T, R, E>, state: State) => Completion,
   complete: (context: MessageContext) => Promise<Result>
 ): Promise<Result> {
-  let accepting = true;
   const sc = makeStreamContext(
     stream,
     stream.resultStream(),
     new FunctionCollector((context, value: T) =>
-      accepting ? stream.consume(context, value) : undefined
+      stream.consume(context, value)
     ),
     new FunctionCollector((context, value: E) =>
-      accepting ? stream.errorStream().consume(context, value) : undefined
+      stream.errorStream().consume(context, value)
     )
   );
   let context = parent;
   let state: State | undefined;
+  let began = false;
   let failure: Error | undefined;
   // Use a tagged result: undefined may itself be a valid one-way result.
   let result: { value: Result } | undefined;
@@ -39,16 +39,15 @@ export async function runScheduleRequest<State, T, R, E, Result>(
     const begun = await handler.beginRequest(context, sc);
     context = begun.context;
     state = begun.state;
+    began = true;
     throwIfCancelled(context);
     await consume(context, sc, begun.state);
     result = { value: await complete(context) };
   } catch (error: unknown) {
     failure = errorFromUnknown(error);
   }
-  // EndRequest cannot submit new work into an activation that is tearing down.
-  accepting = false;
   try {
-    await handler.endRequest(context, sc, failure, state);
+    if (began) await handler.endRequest(context, sc, failure, state);
   } catch (error: unknown) {
     const cleanup = errorFromUnknown(error);
     failure =

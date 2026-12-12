@@ -10,7 +10,7 @@ import type { MessageContext } from "../runtime/context.js";
 import { errorFromUnknown } from "../runtime/errors.js";
 import type { Completion, Consumer } from "../runtime/stream.js";
 
-/** Per-invocation state; initial failure still reaches endRequest exactly once. */
+/** Per-invocation state; begin failure skips execute and endRequest. */
 export interface BeginRequest<HandlerState> {
   readonly context: MessageContext;
   readonly state: HandlerState;
@@ -27,7 +27,7 @@ export interface EndpointHandler<HandlerState, T, R, E> {
     context: MessageContext,
     sc: StreamContext<T, R, E>
   ): BeginRequest<HandlerState> | Promise<BeginRequest<HandlerState>>;
-  /** state is undefined only when beginRequest threw before returning it.
+  /** Called once after successful beginRequest; failed begin owns partial cleanup.
    * Emit application completion through sc.collect, and mapped failures through sc.errorCollect.
    * The SDK supplies sc in every callback; do not retain it in request state.
    */
@@ -88,6 +88,7 @@ export function makeEndpointConsumer<HandlerState, T, R, E>(
       let state: HandlerState | undefined;
       let error: Error | undefined;
       let cancelled = false;
+      let began = false;
       try {
         try {
           const begun = await handler.beginRequest(context, sc);
@@ -99,6 +100,7 @@ export function makeEndpointConsumer<HandlerState, T, R, E>(
             error = begun.error;
           }
           if (error === undefined) {
+            began = true;
             handlerContext.signal().throwIfAborted();
             const scope = timeout > 0 ? new AbortController() : undefined;
             const operationContext =
@@ -121,7 +123,7 @@ export function makeEndpointConsumer<HandlerState, T, R, E>(
         } catch (cause) {
           error = errorFromUnknown(cause);
         }
-        await handler.endRequest(handlerContext, sc, error, state);
+        if (began) await handler.endRequest(handlerContext, sc, error, state);
       } finally {
         if (telemetry !== undefined && started !== undefined) {
           telemetry.active.dec();

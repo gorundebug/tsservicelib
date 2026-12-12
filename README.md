@@ -257,3 +257,8 @@ capability-test code: official `rabbitmq-amqp-js-client` 1.0.0 has no supported
 native receive-credit/pause API, and a local admission limit is not native flow
 control. Builtin generation and authoring validation reject TypeScript RabbitMQ
 sources, including mixed graphs. See [the current upstream audit](test/native-probes/rabbitmq-credit-current.md).
+
+## Endpoint lifecycle
+
+[Endpoint lifecycle](docs/endpoint-lifecycle.md) describes Begin rejection, successful completion, result callbacks,
+Query resources, asynchronous delivery and bounded shutdown across connectors.

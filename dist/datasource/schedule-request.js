@@ -5,10 +5,10 @@ import { ContextDeadlineExceededError, errorFromUnknown } from "../runtime/error
  * No completion registry: the adapter supplies its existing correlated wait.
  */
 export async function runScheduleRequest(parent, stream, handler, consume, complete) {
-    let accepting = true;
-    const sc = makeStreamContext(stream, stream.resultStream(), new FunctionCollector((context, value) => accepting ? stream.consume(context, value) : undefined), new FunctionCollector((context, value) => accepting ? stream.errorStream().consume(context, value) : undefined));
+    const sc = makeStreamContext(stream, stream.resultStream(), new FunctionCollector((context, value) => stream.consume(context, value)), new FunctionCollector((context, value) => stream.errorStream().consume(context, value)));
     let context = parent;
     let state;
+    let began = false;
     let failure;
     // Use a tagged result: undefined may itself be a valid one-way result.
     let result;
@@ -16,6 +16,7 @@ export async function runScheduleRequest(parent, stream, handler, consume, compl
         const begun = await handler.beginRequest(context, sc);
         context = begun.context;
         state = begun.state;
+        began = true;
         throwIfCancelled(context);
         await consume(context, sc, begun.state);
         result = { value: await complete(context) };
@@ -23,10 +24,9 @@ export async function runScheduleRequest(parent, stream, handler, consume, compl
     catch (error) {
         failure = errorFromUnknown(error);
     }
-    // EndRequest cannot submit new work into an activation that is tearing down.
-    accepting = false;
     try {
-        await handler.endRequest(context, sc, failure, state);
+        if (began)
+            await handler.endRequest(context, sc, failure, state);
     }
     catch (error) {
         const cleanup = errorFromUnknown(error);

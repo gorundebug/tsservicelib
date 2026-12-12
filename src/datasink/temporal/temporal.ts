@@ -194,9 +194,15 @@ class TemporalSinkConsumer<State, T, R, E> implements Consumer<T>, OutputEndpoin
       if (span !== undefined) spanError(span, failure);
       throw failure;
     } finally {
-      if (began) await this.handler.endRequest(context, this.stream, failure, state);
-      this.sinkEndpoint.onRequestEnd(context, started, failure);
-      span?.end();
+      try {
+        if (began) await this.handler.endRequest(context, this.stream, failure, state);
+      } catch (error: unknown) {
+        failure ??= errorFromUnknown(error);
+        throw error;
+      } finally {
+        this.sinkEndpoint.onRequestEnd(context, started, failure);
+        span?.end();
+      }
     }
   }
 }
