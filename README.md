@@ -111,6 +111,21 @@ delay/scheduling, deterministic business code and Activities for external I/O.
 Replay reconstructs invocation state; a local non-workflow invocation is not
 durable across a process restart merely because its body calls a Temporal Sink.
 
+For the focused native Schedule lifecycle/replay check, provide a disposable
+local Temporal dev server (no user namespaces or production data):
+
+```sh
+pnpm exec tsc --build tsconfig.test.json
+node dist-test/test/native-schedule-workflow.js 127.0.0.1:PORT
+```
+
+This explicitly invoked check uses the standard Workflow isolate, SDK interceptor,
+Input/Map graph and Workflow TaskPool. It exercises scheduled input, serialized
+continuation input, an expired deadline and cancellation after a native timer
+confirms processing has started, then replays each real event history. It is not
+part of the default test suite and does not create recurring Schedules. The caller
+owns and must remove the disposable server and its test histories afterwards.
+
 ### Join expiry and callback failures
 
 Join callbacks for one key are serialized; different keys remain independent.
