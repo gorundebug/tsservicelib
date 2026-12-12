@@ -1,5 +1,6 @@
 import { Cron } from "croner";
-import { ContextDeadlineExceededError, DataConnectorType, DataSourceEndpoint, FunctionCollector, InputDataSource, MessageContext, RuntimeDrainTimeoutError, ScheduleBackend, applyDataSourceEndpointTracing, err, makeScheduleTrigger, newStreamId, settleWithinDeadline, str } from "../../runtime/index.js";
+import { ContextDeadlineExceededError, DataConnectorType, DataSourceEndpoint, InputDataSource, MessageContext, RuntimeDrainTimeoutError, ScheduleBackend, applyDataSourceEndpointTracing, err, makeScheduleTrigger, newStreamId, settleWithinDeadline, str } from "../../runtime/index.js";
+import { runScheduleRequest, waitForInputResult } from "../schedule-request.js";
 /** Canonical local interval; calendar expressions stay with Croner. */
 export function parseLocalScheduleInterval(expression) {
     if (!expression.startsWith("@every"))
@@ -14,13 +15,13 @@ export function parseLocalScheduleInterval(expression) {
 class CronEndpointConsumer {
     #endpoint;
     #function;
-    #collector;
+    #stream;
     #hasResult;
     #pending = new Map();
     constructor(endpoint, stream, function_) {
         this.#endpoint = endpoint;
         this.#function = function_;
-        this.#collector = new FunctionCollector((context, value) => stream.consume(context, value));
+        this.#stream = stream;
         this.#hasResult = stream.resultStream() !== undefined;
         if (this.#hasResult) {
             stream.setResultConsumer({
@@ -35,7 +36,7 @@ class CronEndpointConsumer {
     }
     async consume(context, trigger) {
         if (!this.#hasResult) {
-            await this.#function.onTrigger(context, trigger, this.#collector);
+            await runScheduleRequest(context, this.#stream, this.#function, (work, sc, state) => this.#function.consumeMessage(work, sc, state, trigger), () => Promise.resolve(undefined));
             return;
         }
         const streamId = context.streamId();
@@ -50,8 +51,7 @@ class CronEndpointConsumer {
         this.#pending.set(streamId, pending);
         this.#endpoint.onPendingAdd(context, streamId);
         try {
-            await this.#function.onTrigger(context, trigger, this.#collector);
-            await pending.promise;
+            await runScheduleRequest(context, this.#stream, this.#function, (work, sc, state) => this.#function.consumeMessage(work, sc, state, trigger), (work) => waitForInputResult(work, pending.promise));
         }
         finally {
             this.#pending.delete(streamId);
@@ -184,7 +184,9 @@ class CronEndpoint extends DataSourceEndpoint {
             arm();
             if (count === 1 || this.cronConfig().missedRunPolicy === "FireOnce") {
                 void this.#startDispatch(owner, binding, scheduledAt).catch((failure) => {
-                    this.runtimeEnvironment().log().error(owner, "interval endpoint dispatch failed", err(failure instanceof Error ? failure : new Error(String(failure))));
+                    this.runtimeEnvironment()
+                        .log()
+                        .error(owner, "interval endpoint dispatch failed", err(failure instanceof Error ? failure : new Error(String(failure))));
                 });
             }
         };

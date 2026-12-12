@@ -1,17 +1,16 @@
+import { runScheduleRequest, waitForInputResult } from "../schedule-request.js";
 import { makeEndpointTraceAttributes } from "../../runtime/endpoint-tracing.js";
 import {
   applyDataSourceEndpointTracing,
   DataConnectorType,
   DataSourceEndpoint,
   DataSourceEndpointConsumer,
-  FunctionCollector,
   InputDataSource,
   MessageContextKey,
   ScheduleBackend,
   bindDurableCallSpan,
   errorFromUnknown,
   makeScheduleTrigger,
-  makeStreamContext,
   newStreamId,
   spanError,
   type Completion,
@@ -71,7 +70,7 @@ export interface TemporalEndpointHandler<State, Input, T, R, E> {
     context: MessageContext,
     stream: StreamContext<T, R, E>,
     error: Error | undefined,
-    state: State
+    state: State | undefined
   ): Completion;
 }
 
@@ -106,7 +105,6 @@ class TemporalEndpointConsumer<State, Input, T, R, E> extends DataSourceEndpoint
   readonly #stream: TypedInputStream<T, R, E>;
   readonly #decode: (envelope: EndpointEnvelope) => Input;
   readonly #handler: TemporalEndpointHandler<State, Input, T, R, E>;
-  readonly #streamContext: StreamContext<T, R, E>;
   // Upstream stream IDs can be shared by concurrent Activity invocations.
   readonly #pending = new Map<PendingResult<R>, string>();
   readonly #currentResult = new MessageContextKey<PendingResult<R> | undefined>(undefined);
@@ -127,12 +125,6 @@ class TemporalEndpointConsumer<State, Input, T, R, E> extends DataSourceEndpoint
     this.#stream = stream;
     this.#decode = decode;
     this.#handler = handler;
-    this.#streamContext = makeStreamContext(
-      stream,
-      stream.resultStream(),
-      new FunctionCollector((context, value: T) => stream.consume(context, value)),
-      new FunctionCollector((context, value: E) => stream.errorStream().consume(context, value))
-    );
     const tracing = stream.runtimeEnvironment().tracing();
     this.#tracingEnabled = tracing !== undefined;
     this.#tracer = tracing?.tracer(stream.runtimeEnvironment().serviceConfig().name);
@@ -183,9 +175,6 @@ class TemporalEndpointConsumer<State, Input, T, R, E> extends DataSourceEndpoint
       span = startedSpan.span;
       durableSpan = bindDurableCallSpan(context, span);
     }
-    const startedHandler = await this.#handler.beginRequest(context, this.#streamContext);
-    context = startedHandler.context;
-    const state = startedHandler.state;
     const started = this.#endpoint.onRequestStart(context);
     const resultStream = this.#stream.resultStream();
     let pending: PendingResult<R> | undefined;
@@ -198,17 +187,19 @@ class TemporalEndpointConsumer<State, Input, T, R, E> extends DataSourceEndpoint
         context = context.withLocalValue(this.#currentResult, pending);
         this.#endpoint.onPendingAdd(context, metricId);
       }
-      await this.#handler.consumeMessage(
+      return await runScheduleRequest(
         context,
-        this.#streamContext,
-        state,
-        this.#decode(envelope)
+        this.#stream,
+        this.#handler,
+        (work, sc, state) => this.#handler.consumeMessage(work, sc, state, this.#decode(envelope)),
+        async (work) => {
+          if (pending === undefined) return { payload: new Uint8Array() };
+          const value = await waitForInputResult(work, pending.promise);
+          if (resultStream === undefined)
+            throw new Error("Temporal endpoint result stream disappeared");
+          return { payload: resultStream.serde().serialize(value) };
+        }
       );
-      if (pending === undefined) return { payload: new Uint8Array() };
-      const value = await pending.promise;
-      if (resultStream === undefined)
-        throw new Error("Temporal endpoint result stream disappeared");
-      return { payload: resultStream.serde().serialize(value) };
     } catch (error: unknown) {
       failure = errorFromUnknown(error);
       if (span !== undefined) spanError(span, failure);
@@ -219,7 +210,6 @@ class TemporalEndpointConsumer<State, Input, T, R, E> extends DataSourceEndpoint
         this.#pending.delete(pending);
         if (metricId !== undefined) this.#endpoint.onPendingRemove(context, metricId);
       }
-      await this.#handler.endRequest(context, this.#streamContext, failure, state);
       this.#endpoint.onRequestEnd(context, started, failure);
       if (!durableSpan) span?.end();
     }
@@ -265,9 +255,9 @@ export function makeTemporalEndpointConsumerWithHandler<State, T, R, E>(
   );
 }
 
-export function makeTemporalScheduleEndpointConsumer<T, R, E>(
+export function makeTemporalScheduleEndpointConsumer<State, T, R, E>(
   stream: TypedInputStream<T, R, E>,
-  function_: ScheduleEndpointFunction<T>
+  function_: ScheduleEndpointFunction<State, T, R, E>
 ): Consumer<T> {
   type Activation =
     | { readonly scheduled: true; readonly trigger: ScheduleTrigger }
@@ -297,18 +287,12 @@ export function makeTemporalScheduleEndpointConsumer<T, R, E>(
       };
     },
     {
-      beginRequest: (context) => ({ context, state: undefined }),
-      consumeMessage: (context, streamContext, _state, activation) =>
+      beginRequest: (context, sc) => function_.beginRequest(context, sc),
+      consumeMessage: (context, sc, state, activation) =>
         activation.scheduled
-          ? function_.onTrigger(
-              context,
-              activation.trigger,
-              new FunctionCollector((nextContext, value) =>
-                streamContext.collect(nextContext, value)
-              )
-            )
-          : streamContext.collect(context, activation.value),
-      endRequest: () => undefined
+          ? function_.consumeMessage(context, sc, state, activation.trigger)
+          : sc.collect(context, activation.value),
+      endRequest: (context, sc, error, state) => function_.endRequest(context, sc, error, state)
     }
   );
 }

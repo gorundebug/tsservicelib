@@ -1,8 +1,8 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 
-import type { Collector } from "./collector.js";
 import type { MessageContext } from "./context.js";
+import type { StreamContext } from "./data-source.js";
 import type { Completion } from "./stream.js";
 
 export const ScheduleBackend = {
@@ -22,11 +22,28 @@ export interface ScheduleTrigger {
 }
 
 /** User-defined conversion boundary between a schedule and its graph input. */
-export interface ScheduleEndpointFunction<T> {
-  onTrigger(
+export interface ScheduleEndpointFunction<State, T, R, E> {
+  beginRequest(
     context: MessageContext,
-    trigger: Readonly<ScheduleTrigger>,
-    out: Collector<T>
+    stream: StreamContext<T, R, E>
+  ):
+    | { readonly context: MessageContext; readonly state: State }
+    | Promise<{ readonly context: MessageContext; readonly state: State }>;
+  consumeMessage(
+    context: MessageContext,
+    stream: StreamContext<T, R, E>,
+    state: State,
+    trigger: Readonly<ScheduleTrigger>
+  ): Completion;
+  /** After correlated result/failure/cancellation, or submission for one-way
+   * inputs. State is undefined only if BeginRequest threw before returning it.
+   * Do not interpret one-way EndRequest as completion of queued graph work.
+   */
+  endRequest(
+    context: MessageContext,
+    stream: StreamContext<T, R, E>,
+    error: Error | undefined,
+    state: State | undefined
   ): Completion;
 }
 

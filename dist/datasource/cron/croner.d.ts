@@ -8,5 +8,5 @@ export declare class CronDataSource extends InputDataSource {
     stop(context: Context): Promise<void>;
     private cronEndpoints;
 }
-export declare function makeCronEndpointConsumer<T, R, E>(stream: TypedInputStream<T, R, E>, function_: ScheduleEndpointFunction<T>): Consumer<ScheduleTrigger>;
+export declare function makeCronEndpointConsumer<State, T, R, E>(stream: TypedInputStream<T, R, E>, function_: ScheduleEndpointFunction<State, T, R, E>): Consumer<ScheduleTrigger>;
 //# sourceMappingURL=croner.d.ts.map

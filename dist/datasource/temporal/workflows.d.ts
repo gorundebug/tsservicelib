@@ -1,3 +1,4 @@
+import { type ScheduleEndpointFunction } from "../../runtime/schedule.js";
 import type { Completion } from "../../runtime/stream.js";
 import type { TypedInputStream } from "../../runtime/data-source.js";
 import type { MessageContext } from "../../runtime/context.js";
@@ -11,7 +12,12 @@ export interface TemporalWorkflowEndpoint<T, R, E> {
     readonly stream: TypedInputStream<T, R, E>;
     activate(context: MessageContext, envelope: EndpointWireEnvelope): Completion;
 }
+type WorkflowEndpointSettings<T, R, E> = Pick<TemporalWorkflowEndpoint<T, R, E>, "request" | "environment" | "stream">;
 /** Execute one generated service-owned Workflow endpoint in the Workflow isolate. */
 export declare function executeTemporalWorkflowEndpoint<T, R, E>(endpoint: TemporalWorkflowEndpoint<T, R, E>): Promise<EndpointWireResult>;
+/** The SDK, not generated/user code, owns scheduled Workflow lifecycle/context. */
+export declare function executeTemporalScheduleWorkflowEndpoint<State, T, R, E>(endpoint: WorkflowEndpointSettings<T, R, E> & {
+    readonly handler: ScheduleEndpointFunction<State, T, R, E>;
+}): Promise<EndpointWireResult>;
 export declare function scheduledEnvelope(envelope: EndpointWireEnvelope): EndpointWireEnvelope;
 //# sourceMappingURL=workflows.d.ts.map

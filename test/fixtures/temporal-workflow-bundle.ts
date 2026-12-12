@@ -1,5 +1,6 @@
 import {
   executeTemporalWorkflowEndpoint,
+  executeTemporalScheduleWorkflowEndpoint,
   makeScheduleTrigger,
   ScheduleBackend
 } from "@gorundebug/tsservicelib/datasource/temporal/workflow";
@@ -12,6 +13,7 @@ import {
 /** Bundle-only probe: both imports must remain valid inside the Workflow isolate. */
 export function workflowSafeRuntimeProbe(): string {
   void executeTemporalWorkflowEndpoint;
+  void executeTemporalScheduleWorkflowEndpoint;
   void makeDefaultSerdeRegistry;
   void requireDelayStreamConfig;
   void makeInputStream;
