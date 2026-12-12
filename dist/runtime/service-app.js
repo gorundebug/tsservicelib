@@ -101,18 +101,23 @@ export class ServiceApp {
      * Choose startGraph OR start once per lifecycle; stop releases either mode.
      */
     startGraph(context) {
-        if (this.#runtime.state() === "created")
+        if (this.#runtime.state() === "created") {
             this.#ownerContext = context;
+            this.#environment.setConfigListenerContext(context);
+        }
         this.prepare();
         return this.#runtime.startGraph(context);
     }
     start(context) {
-        if (this.#runtime.state() === "created")
+        if (this.#runtime.state() === "created") {
             this.#ownerContext = context;
+            this.#environment.setConfigListenerContext(context);
+        }
         this.prepare();
         return this.#runtime.start(context);
     }
     stop(context, drainTimeoutMs) {
+        this.#environment.closeConfigListeners();
         return this.#runtime.stop(context, drainTimeoutMs).finally(() => {
             this.#removeConfigValidation();
             this.#unsubscribeConfig();

@@ -1,6 +1,6 @@
 import type { CanonicalConfig, JoinStorageType, ServiceConfig } from "../config/index.js";
 import type { RuntimeConfig, RuntimeConfigStore } from "../config/index.js";
-import type { MessageContext } from "../context.js";
+import type { Context, MessageContext } from "../context.js";
 import { callerMetadata } from "../caller-metadata.js";
 import { CountedCaller } from "../counted-caller.js";
 import type { DataSink } from "../data-sink.js";
@@ -29,10 +29,15 @@ import {
   type TypedStream,
   type TypedStreamConsumer
 } from "../stream.js";
-import { noopLogger, type Logger } from "./log.js";
+import { err, noopLogger, type Logger } from "./log.js";
 import { noopMetrics, type Metrics } from "./metrics/index.js";
 import type { Tracing } from "./tracing/index.js";
 import { stringAttribute, type Attribute, type Tracer } from "./tracing/index.js";
+
+import { errorFromUnknown } from "../errors.js";
+
+/** Synchronous observer of an accepted read-only configuration snapshot. */
+export type ConfigListener = (config: RuntimeConfig) => void;
 
 export interface RuntimeGraphLink {
   readonly from: number;
@@ -48,6 +53,7 @@ export type JoinStorageFactory = <K>(
 export interface RuntimeEnvironment {
   /** Optional deterministic wait adapter; does not wait for graph quiescence. */
   waitSubStreamResult?(result: Promise<void>): Promise<void>;
+  registerConfigListener(listener: ConfigListener): void;
   runtimeConfig(): RuntimeConfig;
   serviceConfig(): ServiceConfig;
   registerStream(stream: Stream): void;
@@ -108,6 +114,11 @@ export class ServiceEnvironment<
   T extends CanonicalConfig = CanonicalConfig
 > implements RuntimeEnvironment {
   readonly #config: RuntimeConfigStore<T>;
+  readonly #configListeners: ConfigListener[] = [];
+  #unsubscribeConfigListeners: (() => void) | undefined;
+  #configListenersClosed = false;
+  #configListenerContext: Context | undefined;
+  readonly #pendingConfigListenerErrors: Error[] = [];
   readonly #serviceId: number;
   readonly #callerFactory: CallerFactory;
   readonly #streams = new Map<number, Stream>();
@@ -164,6 +175,47 @@ export class ServiceEnvironment<
       serviceScope.counter("config_reloads_total", "Total number of config reload attempts", {
         event: "error"
       });
+    }
+  }
+
+  /** Observe future snapshots; no initial replay or manual unsubscribe. */
+  public registerConfigListener(listener: ConfigListener): void {
+    if (this.#configListenersClosed) throw new Error("config listener registered after service stop");
+    if (typeof listener !== "function") {
+      throw new TypeError("config listener must be a synchronous function");
+    }
+    if (this.#unsubscribeConfigListeners === undefined) {
+      this.#unsubscribeConfigListeners = this.#config.subscribe((next) => this.notifyConfigListeners(next));
+    }
+    this.#configListeners.push(listener);
+  }
+
+  /** @internal Uses the actual owner context supplied at service startup. */
+  public setConfigListenerContext(context: Context): void {
+    this.#configListenerContext = context;
+    for (const failure of this.#pendingConfigListenerErrors.splice(0)) {
+      this.#logger.error(context, "config listener failed", err(failure));
+    }
+  }
+
+  /** @internal Stop notifications before releasing business handlers. */
+  public closeConfigListeners(): void {
+    this.#configListenersClosed = true;
+    this.#unsubscribeConfigListeners?.();
+    this.#configListeners.length = 0;
+    this.#pendingConfigListenerErrors.length = 0;
+  }
+
+  private notifyConfigListeners(config: RuntimeConfig): void {
+    if (this.#configListenersClosed) return;
+    for (const listener of [...this.#configListeners]) {
+      try { listener(config); }
+      catch (error: unknown) {
+        const failure = errorFromUnknown(error);
+        if (this.#configListenerContext !== undefined) {
+          this.#logger.error(this.#configListenerContext, "config listener failed", err(failure));
+        } else { this.#pendingConfigListenerErrors.push(failure); }
+      }
     }
   }
 

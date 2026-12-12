@@ -168,18 +168,25 @@ export class ServiceApp<T extends CanonicalConfig = CanonicalConfig> {
    * Choose startGraph OR start once per lifecycle; stop releases either mode.
    */
   public startGraph(context: Context): Promise<void> {
-    if (this.#runtime.state() === "created") this.#ownerContext = context;
+    if (this.#runtime.state() === "created") {
+      this.#ownerContext = context;
+      this.#environment.setConfigListenerContext(context);
+    }
     this.prepare();
     return this.#runtime.startGraph(context);
   }
 
   public start(context: Context): Promise<void> {
-    if (this.#runtime.state() === "created") this.#ownerContext = context;
+    if (this.#runtime.state() === "created") {
+      this.#ownerContext = context;
+      this.#environment.setConfigListenerContext(context);
+    }
     this.prepare();
     return this.#runtime.start(context);
   }
 
   public stop(context: Context, drainTimeoutMs?: number): Promise<void> {
+    this.#environment.closeConfigListeners();
     return this.#runtime.stop(context, drainTimeoutMs).finally(() => {
       this.#removeConfigValidation();
       this.#unsubscribeConfig();

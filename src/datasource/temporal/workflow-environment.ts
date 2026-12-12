@@ -16,6 +16,7 @@ import type { Metrics } from "../../runtime/environment/metrics/metrics.js";
 import { noopMetrics } from "../../runtime/environment/metrics/noop.js";
 import { CountedCaller } from "../../runtime/counted-caller.js";
 import type {
+  ConfigListener,
   RuntimeBuildable,
   RuntimeEnvironment,
   RuntimeGraphLink
@@ -113,6 +114,10 @@ export class TemporalWorkflowEnvironment implements RuntimeEnvironment {
 
   public runtimeConfig(): RuntimeConfig {
     return this.#config;
+  }
+
+  public registerConfigListener(_listener: ConfigListener): void {
+    throw new Error("Config reload is unavailable in a Temporal Workflow: its config is fixed by workflow history");
   }
 
   public serviceConfig(): ServiceConfig {

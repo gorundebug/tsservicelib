@@ -7,7 +7,7 @@ import type { DataSource } from "../../runtime/data-source.js";
 import type { ManagedDataConnector } from "../../runtime/data-connector.js";
 import type { Logger } from "../../runtime/environment/log.js";
 import type { Metrics } from "../../runtime/environment/metrics/metrics.js";
-import type { RuntimeBuildable, RuntimeEnvironment, RuntimeGraphLink } from "../../runtime/environment/runtime-environment.js";
+import type { ConfigListener, RuntimeBuildable, RuntimeEnvironment, RuntimeGraphLink } from "../../runtime/environment/runtime-environment.js";
 import { type Tracing } from "../../runtime/environment/tracing/index.js";
 import type { PriorityTaskPoolLike, TaskPoolLike } from "../../runtime/pool/index.js";
 import { type SerdeRegistry, type SerdeType } from "../../runtime/serde/registry.js";
@@ -33,6 +33,7 @@ export declare class TemporalWorkflowEnvironment implements RuntimeEnvironment {
         readonly noopTracing?: boolean;
     });
     runtimeConfig(): RuntimeConfig;
+    registerConfigListener(_listener: ConfigListener): void;
     serviceConfig(): ServiceConfig;
     registerStream(stream: Stream): void;
     registerStorage(storage: Storage): void;

@@ -4,9 +4,10 @@ import { DelayPool } from "../pool/index.js";
 import { ServiceHTTPServer } from "../service-http-server.js";
 import { makeDefaultSerdeRegistry } from "../serde/index.js";
 import { FunctionCaller } from "../stream.js";
-import { noopLogger } from "./log.js";
+import { err, noopLogger } from "./log.js";
 import { noopMetrics } from "./metrics/index.js";
 import { stringAttribute } from "./tracing/index.js";
+import { errorFromUnknown } from "../errors.js";
 class DirectCallerFactory {
     create(_source, consumer) {
         return new FunctionCaller(consumer);
@@ -14,6 +15,11 @@ class DirectCallerFactory {
 }
 export class ServiceEnvironment {
     #config;
+    #configListeners = [];
+    #unsubscribeConfigListeners;
+    #configListenersClosed = false;
+    #configListenerContext;
+    #pendingConfigListenerErrors = [];
     #serviceId;
     #callerFactory;
     #streams = new Map();
@@ -57,6 +63,50 @@ export class ServiceEnvironment {
             serviceScope.counter("config_reloads_total", "Total number of config reload attempts", {
                 event: "error"
             });
+        }
+    }
+    /** Observe future snapshots; no initial replay or manual unsubscribe. */
+    registerConfigListener(listener) {
+        if (this.#configListenersClosed)
+            throw new Error("config listener registered after service stop");
+        if (typeof listener !== "function") {
+            throw new TypeError("config listener must be a synchronous function");
+        }
+        if (this.#unsubscribeConfigListeners === undefined) {
+            this.#unsubscribeConfigListeners = this.#config.subscribe((next) => this.notifyConfigListeners(next));
+        }
+        this.#configListeners.push(listener);
+    }
+    /** @internal Uses the actual owner context supplied at service startup. */
+    setConfigListenerContext(context) {
+        this.#configListenerContext = context;
+        for (const failure of this.#pendingConfigListenerErrors.splice(0)) {
+            this.#logger.error(context, "config listener failed", err(failure));
+        }
+    }
+    /** @internal Stop notifications before releasing business handlers. */
+    closeConfigListeners() {
+        this.#configListenersClosed = true;
+        this.#unsubscribeConfigListeners?.();
+        this.#configListeners.length = 0;
+        this.#pendingConfigListenerErrors.length = 0;
+    }
+    notifyConfigListeners(config) {
+        if (this.#configListenersClosed)
+            return;
+        for (const listener of [...this.#configListeners]) {
+            try {
+                listener(config);
+            }
+            catch (error) {
+                const failure = errorFromUnknown(error);
+                if (this.#configListenerContext !== undefined) {
+                    this.#logger.error(this.#configListenerContext, "config listener failed", err(failure));
+                }
+                else {
+                    this.#pendingConfigListenerErrors.push(failure);
+                }
+            }
         }
     }
     runtimeConfig() {

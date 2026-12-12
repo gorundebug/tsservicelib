@@ -12,7 +12,8 @@ import {
   loadRuntimeConfig,
   RuntimeConfig,
   RuntimeConfigLoader,
-  RuntimeConfigStore
+  RuntimeConfigStore,
+  ServiceEnvironment
 } from "@gorundebug/tsservicelib/runtime";
 import { TestLog } from "@gorundebug/tsservicelib/runtime/testlog";
 import { TestMetrics } from "@gorundebug/tsservicelib/runtime/testmetrics";
@@ -49,6 +50,56 @@ function config(revision: number): CanonicalConfig {
     properties: { revision }
   };
 }
+
+await test("service config listeners observe accepted snapshots until stop", () => {
+  const initial = new RuntimeConfig(config(0));
+  const next = new RuntimeConfig(config(1));
+  const rejected = new RuntimeConfig(config(2));
+  const store = new RuntimeConfigStore(initial);
+  const environment = new ServiceEnvironment(store, 1);
+  environment.setConfigListenerContext(Context.background());
+  const calls: string[] = [];
+  environment.registerConfigListener((snapshot) => {
+    assert.equal(snapshot, next);
+    assert.equal(environment.runtimeConfig(), snapshot);
+    calls.push("first");
+    environment.registerConfigListener(() => { calls.push("late"); });
+  });
+  environment.registerConfigListener(() => { throw new Error("observer failure"); });
+  environment.registerConfigListener(() => { calls.push("last"); });
+  assert.deepEqual(calls, []);
+  assert.equal(environment.runtimeConfig(), initial);
+  store.validate((candidate) => {
+    if (candidate === rejected) throw new Error("invalid candidate");
+  });
+  assert.throws(() => store.publish(rejected), /invalid candidate/);
+  assert.equal(environment.runtimeConfig(), initial);
+  assert.deepEqual(calls, []);
+  store.publish(next);
+  assert.deepEqual(calls, ["first", "last"]);
+  calls.length = 0;
+  store.publish(next);
+  assert.deepEqual(calls, ["first", "last", "late"]);
+  environment.closeConfigListeners();
+  calls.length = 0;
+  store.publish(initial);
+  assert.deepEqual(calls, []);
+  assert.throws(() => environment.registerConfigListener(() => undefined), /after service stop/);
+});
+
+await test("observer failures before startup do not reject an accepted config", async () => {
+  const store = new RuntimeConfigStore(new RuntimeConfig(config(0)));
+  const log = new TestLog();
+  const environment = new ServiceEnvironment(store, 1, undefined, undefined, undefined, log.defaultLogger());
+  const next = new RuntimeConfig(config(1));
+  environment.registerConfigListener(() => { throw new Error("observer failure"); });
+  assert.equal(await store.reload(async () => next), true);
+  assert.equal(environment.runtimeConfig(), next);
+  assert.equal(log.entriesAtLevel("error").length, 0);
+  environment.setConfigListenerContext(Context.background());
+  assert.equal(log.entriesAtLevel("error").length, 1);
+  environment.closeConfigListeners();
+});
 
 // Node's test runner executes files concurrently; transport and event-loop
 // stress suites can delay this deliberately short polling loop on loaded CI

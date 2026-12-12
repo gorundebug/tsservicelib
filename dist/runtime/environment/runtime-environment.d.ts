@@ -1,6 +1,6 @@
 import type { CanonicalConfig, JoinStorageType, ServiceConfig } from "../config/index.js";
 import type { RuntimeConfig, RuntimeConfigStore } from "../config/index.js";
-import type { MessageContext } from "../context.js";
+import type { Context, MessageContext } from "../context.js";
 import type { DataSink } from "../data-sink.js";
 import type { DataSource } from "../data-source.js";
 import type { ManagedDataConnector } from "../data-connector.js";
@@ -12,6 +12,8 @@ import { type Caller, type CallerFactory, type Stream, type TypedStreamConsumer 
 import { type Logger } from "./log.js";
 import { type Metrics } from "./metrics/index.js";
 import type { Tracing } from "./tracing/index.js";
+/** Synchronous observer of an accepted read-only configuration snapshot. */
+export type ConfigListener = (config: RuntimeConfig) => void;
 export interface RuntimeGraphLink {
     readonly from: number;
     readonly to: number;
@@ -20,6 +22,7 @@ export type JoinStorageFactory = <K>(storageType: JoinStorageType, config: JoinS
 export interface RuntimeEnvironment {
     /** Optional deterministic wait adapter; does not wait for graph quiescence. */
     waitSubStreamResult?(result: Promise<void>): Promise<void>;
+    registerConfigListener(listener: ConfigListener): void;
     runtimeConfig(): RuntimeConfig;
     serviceConfig(): ServiceConfig;
     registerStream(stream: Stream): void;
@@ -66,6 +69,13 @@ export interface RuntimeBuildable {
 export declare class ServiceEnvironment<T extends CanonicalConfig = CanonicalConfig> implements RuntimeEnvironment {
     #private;
     constructor(config: RuntimeConfigStore<T>, serviceId: number, callerFactory?: CallerFactory, delayPool?: DelayPool, serdeRegistry?: SerdeRegistry, logger?: Logger, metrics?: Metrics, tracing?: Tracing, taskPools?: ReadonlyMap<string, TaskPool>, priorityTaskPools?: ReadonlyMap<string, PriorityTaskPool>, joinStorageFactory?: JoinStorageFactory);
+    /** Observe future snapshots; no initial replay or manual unsubscribe. */
+    registerConfigListener(listener: ConfigListener): void;
+    /** @internal Uses the actual owner context supplied at service startup. */
+    setConfigListenerContext(context: Context): void;
+    /** @internal Stop notifications before releasing business handlers. */
+    closeConfigListeners(): void;
+    private notifyConfigListeners;
     runtimeConfig(): RuntimeConfig<T>;
     taskPool(name: string): TaskPool | undefined;
     priorityTaskPool(name: string): PriorityTaskPool | undefined;

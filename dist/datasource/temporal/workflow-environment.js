@@ -70,6 +70,9 @@ export class TemporalWorkflowEnvironment {
     runtimeConfig() {
         return this.#config;
     }
+    registerConfigListener(_listener) {
+        throw new Error("Config reload is unavailable in a Temporal Workflow: its config is fixed by workflow history");
+    }
     serviceConfig() {
         const config = this.runtimeConfig().serviceById(this.#serviceId);
         if (config === undefined)
