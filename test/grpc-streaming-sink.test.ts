@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { getEventListeners } from "node:events";
 import { test } from "node:test";
@@ -206,7 +207,7 @@ await test("gRPC streaming sinks preserve stream identity and canonical lifecycl
   const sources: StreamConfig[] = modes.map((mode, index) => ({
     id: index + 1,
     name: `${mode}Source`,
-    properties: {},
+    properties: new Properties(),
     type: "Map",
     pipeline: "main",
     idService: 1,
@@ -218,7 +219,7 @@ await test("gRPC streaming sinks preserve stream identity and canonical lifecycl
   const sinks: SinkStreamConfig[] = modes.map((mode, index) => ({
     id: index + 11,
     name: `${mode}Sink`,
-    properties: {},
+    properties: new Properties(),
     type: "Sink",
     pipeline: "main",
     idService: 1,
@@ -232,7 +233,7 @@ await test("gRPC streaming sinks preserve stream identity and canonical lifecycl
   const results: StreamConfig[] = modes.map((mode, index) => ({
     id: index + 21,
     name: `${mode}Result`,
-    properties: {},
+    properties: new Properties(),
     type: "Map",
     pipeline: "main",
     idService: 1,
@@ -244,7 +245,7 @@ await test("gRPC streaming sinks preserve stream identity and canonical lifecycl
   const connector: GrpcDataConnectorConfig = {
     id: 10,
     name: "streaming",
-    properties: {},
+    properties: new Properties(),
     type: 2,
     implementation: "grpc/grpc-js",
     address: "127.0.0.1:19204",
@@ -254,7 +255,7 @@ await test("gRPC streaming sinks preserve stream identity and canonical lifecycl
     {
       id: 101,
       name: "client",
-      properties: {},
+      properties: new Properties(),
       idDataConnector: 10,
       grpcMethodType: "ClientStreaming",
       methodName: "Client"
@@ -262,7 +263,7 @@ await test("gRPC streaming sinks preserve stream identity and canonical lifecycl
     {
       id: 102,
       name: "server",
-      properties: {},
+      properties: new Properties(),
       idDataConnector: 10,
       grpcMethodType: "ServerStreaming",
       methodName: "Server"
@@ -270,7 +271,7 @@ await test("gRPC streaming sinks preserve stream identity and canonical lifecycl
     {
       id: 103,
       name: "bidi",
-      properties: {},
+      properties: new Properties(),
       idDataConnector: 10,
       grpcMethodType: "BidirectionalStreaming",
       methodName: "Bidi"

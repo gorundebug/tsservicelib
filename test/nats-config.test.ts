@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -13,7 +14,7 @@ const base = {
   type: 7 as const,
   implementation: "@nats-io/transport-node",
   servers: ["nats://localhost:4222"],
-  properties: {},
+  properties: new Properties(),
   connectTimeoutMs: 2000,
   operationTimeoutMs: 5000
 };
@@ -44,8 +45,8 @@ await test("NATS canonical kinds, defaults, and generic properties stay typed", 
     assert.equal(connector.implementation, "@nats-io/transport-node");
     assert.equal(connector.connectTimeoutMs, 2000);
     assert.equal(connector.operationTimeoutMs, 5000);
-    assert.equal(connector.properties["businessSetting"], "retained");
-    assert.equal(connector.properties["servers"], undefined);
+    assert.equal(connector.properties.string("businessSetting"), "retained");
+    assert.equal(connector.properties.string("servers"), undefined);
     const ep = requireNATSEndpointConfig(parsed.endpoints[0]);
     assert.equal(ep.createStream, false);
     assert.equal(ep.createConsumer, false);
@@ -92,7 +93,7 @@ await test("NATS endpoint mode/direction separation", () => {
     id: 1,
     name: "events",
     idDataConnector: 1,
-    properties: {},
+    properties: new Properties(),
     enabled: true,
     subject: "events.*",
     createStream: false,

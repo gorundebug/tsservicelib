@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -45,7 +46,7 @@ import { makeTestEnvironment, registerTestSerdeType } from "./support/environmen
 const sourceConfig: StreamConfig = {
   id: 1,
   name: "source",
-  properties: {},
+  properties: new Properties(),
   type: "Map",
   pipeline: "main",
   idService: 1,
@@ -57,7 +58,7 @@ const sourceConfig: StreamConfig = {
 const sinkConfig: SinkStreamConfig = {
   id: 2,
   name: "sink",
-  properties: {},
+  properties: new Properties(),
   type: "Sink",
   pipeline: "main",
   idService: 1,
@@ -72,7 +73,7 @@ const resultConfig: StreamConfig = { ...sourceConfig, id: 3, name: "result", idS
 const connector: GrpcDataConnectorConfig = {
   id: 10,
   name: "echo",
-  properties: {},
+  properties: new Properties(),
   type: 2,
   implementation: "grpc/grpc-js",
   address: "127.0.0.1:19202",
@@ -81,7 +82,7 @@ const connector: GrpcDataConnectorConfig = {
 const endpoint: GrpcEndpointConfig = {
   id: 100,
   name: "echo",
-  properties: {},
+  properties: new Properties(),
   idDataConnector: 10,
   grpcMethodType: "NoStreaming",
   methodName: "Echo"

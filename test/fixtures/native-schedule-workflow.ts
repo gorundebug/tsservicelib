@@ -1,3 +1,5 @@
+import { deserializeConfigSnapshot } from "@gorundebug/tsservicelib/datasource/temporal/workflow";
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import { ApplicationFailure, isCancellation, sleep } from "@temporalio/workflow";
 import {
   executeTemporalScheduleWorkflowEndpoint,
@@ -26,7 +28,7 @@ export async function nativeScheduleWorkflow(
 ): Promise<string> {
   try {
     const environment = new TemporalWorkflowEnvironment(
-      request.runtimeConfig,
+      deserializeConfigSnapshot(request.runtimeConfig),
       1,
       makeDefaultSerdeRegistry(),
       request.telemetry
@@ -60,7 +62,7 @@ export async function nativeScheduleWorkflow(
     input.setSource(result);
     const metadata = (sc: StreamContext<string, string, string>): void => {
       check(sc.stream === input, "callback lost actual graph input");
-      check(inputConfig.properties["requestBudgetMs"] === 1000, "lost Properties");
+      check(inputConfig.properties.int("requestBudgetMs") === 1000, "lost Properties");
       check(sc.logger === environment.log(), "callback lost logger");
     };
     const handler: ScheduleEndpointFunction<number, string, string, string> = {

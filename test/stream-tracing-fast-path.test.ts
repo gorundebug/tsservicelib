@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
@@ -32,7 +33,7 @@ const config: StreamConfig = {
   idSources: [],
   xPos: 0,
   yPos: 0,
-  properties: {}
+  properties: new Properties()
 };
 
 function noop(): void {

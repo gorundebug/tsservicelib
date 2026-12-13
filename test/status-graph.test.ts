@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -34,7 +35,7 @@ function config<const T extends StreamConfig["type"]>(
     idSources: [],
     xPos: id * 10,
     yPos: -id,
-    properties: {}
+    properties: new Properties()
   };
 }
 
@@ -113,7 +114,7 @@ await test("status graph uses live caller and virtual error-link counters", asyn
     {
       id: -2,
       name: "Process Error",
-      properties: {},
+      properties: new Properties(),
       type: "Error",
       pipeline: "main",
       idService: 1,
@@ -162,7 +163,7 @@ await test("runtime graph reports the live pool size and registered streams only
   const pool = new TaskPool({ name: "work", executorsCount: 2 });
   pool.resize(5);
   const environment = makeTestEnvironment([sourceConfig, unregisteredConfig], {
-    pools: [{ name: "work", executorsCount: 2, queueCapacity: 0, properties: {} }],
+    pools: [{ name: "work", executorsCount: 2, queueCapacity: 0, properties: new Properties() }],
     taskPools: new Map([["work", pool]])
   });
   const source = new ConsumedStream(sourceConfig, environment, environment.serde(int32SerdeType));

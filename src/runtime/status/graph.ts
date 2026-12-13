@@ -1,3 +1,4 @@
+import { Properties } from "../config/properties.js";
 import {
   DataConnectorType,
   isTemporalEndpointConfig,
@@ -134,7 +135,10 @@ function statusService(environment: RuntimeEnvironment, config: StreamConfig) {
 }
 
 function endpointId(config: StreamConfig): number {
-  if ((config.type === "Input" || config.type === "Sink" || config.type === "Query") && "idEndpoint" in config) {
+  if (
+    (config.type === "Input" || config.type === "Sink" || config.type === "Query") &&
+    "idEndpoint" in config
+  ) {
     return typeof config.idEndpoint === "number" ? config.idEndpoint : 0;
   }
   return 0;
@@ -190,7 +194,11 @@ function makeNode(environment: RuntimeEnvironment, stream: RuntimeStream): Statu
   };
 }
 
-function makeErrorNode(environment: RuntimeEnvironment, owner: RuntimeStream, error: RuntimeStream): StatusNode {
+function makeErrorNode(
+  environment: RuntimeEnvironment,
+  owner: RuntimeStream,
+  error: RuntimeStream
+): StatusNode {
   const service = statusService(environment, owner.config());
   return {
     id: error.id,
@@ -278,7 +286,7 @@ export function runtimeToCanonicalConfig(environment: RuntimeEnvironment): Canon
     const errorConfig: RuntimeErrorStreamConfig = {
       id: error.id,
       name: `${owner.name} Error`,
-      properties: {},
+      properties: new Properties(),
       type: "Error",
       pipeline: ownerConfig.pipeline,
       idService: ownerConfig.idService,

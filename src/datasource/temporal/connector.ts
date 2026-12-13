@@ -1,3 +1,4 @@
+import { serializeConfigSnapshot } from "../../runtime/config/snapshot.js";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
@@ -672,7 +673,7 @@ function endpointRequest(
 ): EndpointWorkflowRequest {
   return {
     executionType: config.temporalExecutionType,
-    runtimeConfig,
+    runtimeConfig: serializeConfigSnapshot(runtimeConfig),
     telemetry: { noopMetrics: !metricsEnabled, noopTracing: !tracingEnabled },
     activityType: registration.activityType,
     activityStartToCloseTimeout: config.activityStartToCloseTimeout,

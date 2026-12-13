@@ -126,7 +126,7 @@ await test("canonical config parser normalizes named sections without losing ext
   assert.deepEqual(service.defaultCallSemantics, {
     taskPool: { poolName: "" }
   });
-  assert.equal(service.properties["customServiceProperty"], "retained");
+  assert.equal(service.properties.string("customServiceProperty"), "retained");
   assert.equal(config.streams[0]?.name, "Map Order");
   assert.equal(config.streams[1]?.type, "Input");
   assert.equal(requireMapStreamConfig(config.streams[0]).valueType, "OrderState");
@@ -141,12 +141,12 @@ await test("canonical config parser normalizes named sections without losing ext
   assert.deepEqual(link.callSemantics, {
     priorityTaskPool: { poolName: "Default Pool", priority: 1 }
   });
-  assert.equal(link.properties["customLinkProperty"], true);
+  assert.equal(link.properties.bool("customLinkProperty"), true);
   assert.equal(service.golangVersion, "1.25.4");
-  assert.equal(service.properties["programmingLanguage"], 6);
+  assert.equal(service.properties.int("programmingLanguage"), 6);
   assert.equal(config.modules[0]?.path, "github.com/gorundebug/example-model");
   assert.equal(config.types[0]?.definitionFormat, 1);
-  assert.equal(config.properties["customRootProperty"], 42);
+  assert.equal(config.properties.int("customRootProperty"), 42);
 });
 
 await test("canonical config parser rejects invalid identities and enum values at the boundary", () => {

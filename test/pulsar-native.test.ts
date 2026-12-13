@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import { observeCancellationListeners } from "./support/cancellation-listeners.js";
 import assert from "node:assert/strict";
 import { test, before, after } from "node:test";
@@ -95,7 +96,7 @@ const inputConfig: InputStreamConfig = {
   name: "input",
   type: "Input",
   pipeline: "main",
-  properties: {},
+  properties: new Properties(),
   idService: 1,
   idSource: 0,
   idSources: [],
@@ -125,7 +126,7 @@ function config(url: string, kind: 11): PulsarDataConnectorConfig {
     name: "broker",
     type: kind,
     implementation: "pulsar-client-node",
-    properties: {},
+    properties: new Properties(),
     servers: [url],
     adminUrl: admin,
     connectTimeoutMs: 1000,
@@ -141,7 +142,7 @@ function endpoint(
     id: source ? 100 : 101,
     name: source ? "receive" : "publish",
     idDataConnector: 10,
-    properties: {},
+    properties: new Properties(),
     topic: "persistent://public/unused/events",
     enabled: true,
     ...(source
@@ -177,7 +178,21 @@ function sourceHarness(
   const record = new Recording(resultConfig, env);
   if (!results) input.setConsumer(record);
   makeSource(input, handler);
-  return { metrics, count: (observation: string) => metrics.counterValue("broker_endpoint_source_observations_total", {protocol: "pulsar", connector: config(url, kind).name, endpoint: ep.name, observation}), env, input, output, record, source: present(env.dataSourceById(10)) };
+  return {
+    metrics,
+    count: (observation: string) =>
+      metrics.counterValue("broker_endpoint_source_observations_total", {
+        protocol: "pulsar",
+        connector: config(url, kind).name,
+        endpoint: ep.name,
+        observation
+      }),
+    env,
+    input,
+    output,
+    record,
+    source: present(env.dataSourceById(10))
+  };
 }
 function sourceHandler(
   consume: (
@@ -524,17 +539,26 @@ void test(
   }
 );
 
-await test("pulsar completed requests retain bounded generation cancellation listeners", { ...enabled, timeout: 60000 }, async (t) => {
+await test(
+  "pulsar completed requests retain bounded generation cancellation listeners",
+  { ...enabled, timeout: 60000 },
+  async (t) => {
     const observation = observeCancellationListeners();
     t.after(observation.restore);
     const address = topic();
-    const handler = sourceHandler(async (_ctx, _sc, m, result) => { await m.ack(); result.done(); });
+    const handler = sourceHandler(async (_ctx, _sc, m, result) => {
+      await m.ack();
+      result.done();
+    });
     const source = sourceHarness(url, 11, handler, endpoint(11, true, { topic: address }), true);
     t.after(() => source.source.stop(new Context().bounded(1000)));
     await source.source.start(new Context());
     const peer = new Pulsar.Client({ serviceUrl: url });
     const publisher = await peer.createProducer({ topic: address });
-    t.after(async () => { await publisher.close(); await peer.close(); });
+    t.after(async () => {
+      await publisher.close();
+      await peer.close();
+    });
     for (let i = 0; i < 1024; i++) {
       await publisher.send({ data: Buffer.from(String(i)) });
       await until(() => handler.ended.length === i + 1);
@@ -543,4 +567,5 @@ await test("pulsar completed requests retain bounded generation cancellation lis
     assert.equal(handler.failures.length, 0);
     await source.source.stop(new Context().bounded(1000));
     observation.assertBounded();
-});
+  }
+);

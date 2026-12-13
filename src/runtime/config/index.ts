@@ -16,3 +16,5 @@ export * from "./redis.js";
 export * from "./pulsar.js";
 
 export * from "./query.js";
+
+export * from "./snapshot.js";

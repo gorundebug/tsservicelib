@@ -70,6 +70,9 @@ export class TemporalWorkflowEnvironment {
     runtimeConfig() {
         return this.#config;
     }
+    registerNodeConfigListener(listener, _identity) {
+        this.registerConfigListener(listener);
+    }
     registerConfigListener(_listener) {
         throw new Error("Config reload is unavailable in a Temporal Workflow: its config is fixed by workflow history");
     }

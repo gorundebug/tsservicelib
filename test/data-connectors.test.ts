@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -30,7 +31,7 @@ import { TestMetrics } from "@gorundebug/tsservicelib/runtime/testmetrics";
 const inputConfig: InputStreamConfig = {
   id: 1,
   name: "input",
-  properties: {},
+  properties: new Properties(),
   type: "Input",
   pipeline: "main",
   idService: 1,
@@ -45,7 +46,7 @@ const inputConfig: InputStreamConfig = {
 const sourceConfig: StreamConfig = {
   id: 2,
   name: "source",
-  properties: {},
+  properties: new Properties(),
   type: "Map",
   pipeline: "main",
   idService: 1,
@@ -58,7 +59,7 @@ const sourceConfig: StreamConfig = {
 const sinkConfig: SinkStreamConfig = {
   id: 3,
   name: "sink",
-  properties: {},
+  properties: new Properties(),
   type: "Sink",
   pipeline: "main",
   idService: 1,
@@ -73,7 +74,7 @@ const sinkConfig: SinkStreamConfig = {
 const inputConsumerConfig: StreamConfig = {
   id: 4,
   name: "inputConsumer",
-  properties: {},
+  properties: new Properties(),
   type: "Map",
   pipeline: "main",
   idService: 1,
@@ -90,7 +91,7 @@ function config(sourceImplementation = "http"): CanonicalConfig {
         id: 1,
         name: "service",
         color: "#000000",
-        properties: {},
+        properties: new Properties(),
         environment: "test",
         grpcHost: "127.0.0.1",
         grpcPort: 9201,
@@ -112,14 +113,14 @@ function config(sourceImplementation = "http"): CanonicalConfig {
         name: "sourceConnector",
         type: 4,
         implementation: sourceImplementation,
-        properties: { address: "first" }
+        properties: new Properties({ address: "first" })
       },
       {
         id: 20,
         name: "sinkConnector",
         type: 4,
         implementation: "http",
-        properties: {}
+        properties: new Properties()
       }
     ],
     endpoints: [
@@ -127,20 +128,20 @@ function config(sourceImplementation = "http"): CanonicalConfig {
         id: 100,
         name: "sourceEndpoint",
         idDataConnector: 10,
-        properties: {}
+        properties: new Properties()
       },
       {
         id: 200,
         name: "sinkEndpoint",
         idDataConnector: 20,
-        properties: {}
+        properties: new Properties()
       }
     ],
     pools: [],
     links: [],
     modules: [],
     types: [],
-    properties: {}
+    properties: new Properties()
   };
 }
 

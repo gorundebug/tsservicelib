@@ -22,7 +22,12 @@ function indexIdentities(category, values) {
 function linkKey(from, to) {
     return `${String(from)}:${String(to)}`;
 }
+let nextConfigGeneration = 0;
 export class RuntimeConfig {
+    #generation;
+    generation() {
+        return this.#generation;
+    }
     #config;
     #services;
     #streams;
@@ -43,6 +48,7 @@ export class RuntimeConfig {
         this.indexNamed("type", this.#config.types, this.#types);
         this.indexLinks(this.#config.links);
         this.validateReferences();
+        this.#generation = ++nextConfigGeneration;
     }
     config() {
         return this.#config;
@@ -158,7 +164,8 @@ export class RuntimeConfig {
                     throw new Error(`stream ${stream.name} references missing source stream id ${String(sourceId)}`);
                 }
             }
-            if ((stream.type === "Input" || stream.type === "Sink" || stream.type === "Query") && "idEndpoint" in stream) {
+            if ((stream.type === "Input" || stream.type === "Sink" || stream.type === "Query") &&
+                "idEndpoint" in stream) {
                 const endpointId = stream.idEndpoint;
                 if (typeof endpointId !== "number" || !this.#endpoints.byId.has(endpointId)) {
                     throw new Error(`${stream.type} stream ${stream.name} references missing endpoint id ${String(endpointId)}`);
@@ -173,7 +180,9 @@ export class RuntimeConfig {
             if (connector.type === 13 || connector.type === 18)
                 requireQueryEndpointConfig(endpoint, connector.type);
             const endpointType = "queryOperation" in endpoint
-                ? connector.type === 13 || connector.type === 18 ? connector.type : -1
+                ? connector.type === 13 || connector.type === 18
+                    ? connector.type
+                    : -1
                 : "streamKey" in endpoint
                     ? 10
                     : "createQueue" in endpoint
@@ -268,7 +277,10 @@ export class RuntimeConfig {
             return false;
         // ErrorStream has no separate config: its ID is the negated owner ID.
         const owner = this.#streams.byId.get(-id);
-        return owner?.type === "Input" || owner?.type === "Process" || owner?.type === "Sink" || owner?.type === "Query";
+        return (owner?.type === "Input" ||
+            owner?.type === "Process" ||
+            owner?.type === "Sink" ||
+            owner?.type === "Query");
     }
     validateCallSemantics(semantics, owner) {
         if (semantics === undefined || "functionCall" in semantics || "parallelCall" in semantics) {

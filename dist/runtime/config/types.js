@@ -1,3 +1,4 @@
+export { Properties, PropertyValue, PropertyError } from "./properties.js";
 const transformationNames = {
     Case: "case",
     CycleLink: "cycleLink",

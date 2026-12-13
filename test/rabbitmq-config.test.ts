@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -13,7 +14,7 @@ const base: RabbitMQDataConnectorConfig = {
   name: "broker",
   type: 9,
   implementation: "rabbitmq-amqp-js-client",
-  properties: {},
+  properties: new Properties(),
   servers: ["amqp://localhost:5672"],
   connectTimeoutMs: 2000,
   operationTimeoutMs: 5000
@@ -48,15 +49,15 @@ await test("RabbitMQ canonical defaults preserve false flags and native fields o
   assert.equal(c.connectTimeoutMs, 2000);
   assert.equal(c.operationTimeoutMs, 5000);
   assert.equal(c.virtualHost, "/");
-  assert.equal(c.properties["virtualHost"], undefined);
-  assert.equal(c.properties["business"], "kept");
+  assert.equal(c.properties.string("virtualHost"), undefined);
+  assert.equal(c.properties.string("business"), "kept");
   assert.equal(e.enabled, false);
   assert.equal(e.createQueue, false);
   assert.equal(e.createExchange, false);
   assert.equal(e.createBinding, false);
   assert.equal(e.consumerCredits, undefined);
   assert.equal(e.publisherMaxInFlight, undefined);
-  assert.equal(e.properties["queueName"], undefined);
+  assert.equal(e.properties.string("queueName"), undefined);
   validateRabbitMQEndpoint(e, false);
 });
 for (const [name, patch] of Object.entries({
@@ -91,7 +92,7 @@ const ep: RabbitMQEndpointConfig = {
   id: 2,
   name: "input",
   idDataConnector: 1,
-  properties: {},
+  properties: new Properties(),
   enabled: true,
   queueName: "events",
   createQueue: false,

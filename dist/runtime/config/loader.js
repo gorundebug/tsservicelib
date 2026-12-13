@@ -65,7 +65,7 @@ async function readYaml(path) {
     }
     let value;
     try {
-        value = parse(text);
+        value = normalizeYamlNumbers(parse(text, { intAsBigInt: true }));
     }
     catch (error) {
         throw new Error(`cannot parse config file ${path}`, { cause: error });
@@ -81,8 +81,12 @@ export async function loadRuntimeConfig(options) {
     const parsed = deepFreeze(options.schema.parse(merged));
     return new RuntimeConfig(parsed);
 }
+export class ConfigApplyContractError extends Error {
+}
 export class RuntimeConfigStore {
     #current;
+    #publishing = false;
+    #participants = new Set();
     #validators = new Set();
     #listeners = new Set();
     constructor(initial) {
@@ -90,6 +94,13 @@ export class RuntimeConfigStore {
     }
     current() {
         return this.#current;
+    }
+    /** Internal two-phase participants prepare before the common publication barrier. */
+    participate(prepare) {
+        this.#participants.add(prepare);
+        return () => {
+            this.#participants.delete(prepare);
+        };
     }
     /** Registers a synchronous observer for successfully published snapshots. */
     subscribe(listener) {
@@ -112,17 +123,52 @@ export class RuntimeConfigStore {
             onPublished(candidate);
         }
         catch (error) {
+            if (error instanceof ConfigApplyContractError)
+                throw error;
             onRejected(error);
             return false;
         }
         return true;
     }
     publish(config) {
-        for (const validator of this.#validators)
-            validator(config, this.#current);
-        this.#current = config;
-        for (const listener of this.#listeners)
-            listener(config);
+        if (this.#publishing)
+            throw new Error("recursive config publication is not allowed");
+        this.#publishing = true;
+        try {
+            const failures = [];
+            const commits = [];
+            for (const validator of [...this.#validators]) {
+                try {
+                    validator(config, this.#current);
+                }
+                catch (error) {
+                    failures.push(error);
+                }
+            }
+            for (const prepare of [...this.#participants]) {
+                try {
+                    commits.push(prepare(config));
+                }
+                catch (error) {
+                    failures.push(error);
+                }
+            }
+            if (failures.length)
+                throw new AggregateError(failures, "configuration verification rejected candidate");
+            this.#current = config;
+            try {
+                for (const commit of commits)
+                    commit();
+            }
+            catch (cause) {
+                throw new ConfigApplyContractError("ApplyConfig violated its contract", { cause });
+            }
+            for (const listener of [...this.#listeners])
+                listener(config);
+        }
+        finally {
+            this.#publishing = false;
+        }
     }
 }
 /** Polls the mutable values file and atomically publishes only stable, valid snapshots. */
@@ -222,6 +268,8 @@ export class RuntimeConfigLoader {
             this.#success.inc(context);
         }
         catch (error) {
+            if (error instanceof ConfigApplyContractError)
+                throw error;
             this.#observed = before;
             this.#error.inc(context);
             this.#logger.error(context, "config reload error", asErrorField(error));
@@ -241,5 +289,16 @@ function snapshotsEqual(left, right) {
 }
 function asErrorField(value) {
     return err(value instanceof Error ? value : new Error(String(value)));
+}
+function normalizeYamlNumbers(value) {
+    if (typeof value === "bigint") {
+        const number = Number(value);
+        return Number.isSafeInteger(number) ? number : value;
+    }
+    if (Array.isArray(value))
+        return value.map(normalizeYamlNumbers);
+    if (isRecord(value))
+        return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, normalizeYamlNumbers(item)]));
+    return value;
 }
 //# sourceMappingURL=loader.js.map

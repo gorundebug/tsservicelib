@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -28,7 +29,7 @@ import { makeTestEnvironment, makeTestSerde } from "./support/environment.js";
 const streamConfig: InputStreamConfig = {
   id: 1,
   name: "everySecond",
-  properties: {},
+  properties: new Properties(),
   type: "Input",
   pipeline: "scheduled",
   idService: 1,
@@ -43,7 +44,7 @@ const streamConfig: InputStreamConfig = {
 const endpoint: CronEndpointConfig = {
   id: 100,
   name: "every-second",
-  properties: {},
+  properties: new Properties(),
   idDataConnector: 10,
   enabled: true,
   schedule: "* * * * * *",
@@ -202,7 +203,7 @@ await test("Croner datasource invokes the endpoint function before the input str
       {
         id: 10,
         name: "localCron",
-        properties: {},
+        properties: new Properties(),
         type: DataConnectorType.Cron,
         implementation: "node/croner"
       }
@@ -258,7 +259,7 @@ await test("Croner source waits for its correlated pipeline result during stop",
       {
         id: 10,
         name: "localCron",
-        properties: {},
+        properties: new Properties(),
         type: DataConnectorType.Cron,
         implementation: "node/croner"
       }
@@ -317,7 +318,7 @@ await test(
         {
           id: 10,
           name: "localCron",
-          properties: {},
+          properties: new Properties(),
           type: DataConnectorType.Cron,
           implementation: "node/croner"
         }
@@ -391,7 +392,7 @@ function ownerContextSource(
       {
         id: 10,
         name: "ownerCron",
-        properties: {},
+        properties: new Properties(),
         type: DataConnectorType.Cron,
         implementation: "node/croner"
       }

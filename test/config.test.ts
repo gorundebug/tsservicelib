@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -32,7 +33,7 @@ function canonicalConfig(): CanonicalConfig {
         readinessHandler: "/health/ready",
         livenessHandler: "/health/live",
         kubernetesWorkloadType: "Deployment",
-        properties: {}
+        properties: new Properties()
       }
     ],
     streams: [
@@ -46,7 +47,7 @@ function canonicalConfig(): CanonicalConfig {
         idSources: [],
         xPos: 0,
         yPos: 0,
-        properties: {}
+        properties: new Properties()
       }
     ],
     dataConnectors: [
@@ -55,7 +56,7 @@ function canonicalConfig(): CanonicalConfig {
         name: "orderServiceApi",
         type: 4,
         implementation: "grpcJs",
-        properties: {}
+        properties: new Properties()
       }
     ],
     endpoints: [
@@ -63,14 +64,14 @@ function canonicalConfig(): CanonicalConfig {
         id: 30,
         name: "processOrder",
         idDataConnector: 20,
-        properties: {}
+        properties: new Properties()
       }
     ],
     pools: [],
     links: [],
-    modules: [{ name: "model", path: "example-model", properties: {} }],
+    modules: [{ name: "model", path: "example-model", properties: new Properties() }],
     types: [],
-    properties: {}
+    properties: new Properties()
   };
 }
 
@@ -155,7 +156,7 @@ await test("runtime config rejects mismatched endpoint transports, pools and ran
             from: 10,
             to: 10,
             callSemantics: { taskPool: { poolName: "missing" } },
-            properties: {}
+            properties: new Properties()
           }
         ]
       }),
@@ -165,7 +166,9 @@ await test("runtime config rejects mismatched endpoint transports, pools and ran
     () =>
       new RuntimeConfig({
         ...base,
-        pools: [{ name: "workers", executorsCount: -1, queueCapacity: 0, properties: {} }]
+        pools: [
+          { name: "workers", executorsCount: -1, queueCapacity: 0, properties: new Properties() }
+        ]
       }),
     /executorsCount must be a non-negative integer/
   );
@@ -182,7 +185,7 @@ await test("runtime config rejects mismatched endpoint transports, pools and ran
             implementation: "grpc/grpc-js",
             address: "dns:///inventoryservice:9202",
             connectionsCount: 0,
-            properties: {}
+            properties: new Properties()
           }
         ],
         endpoints: [
@@ -214,7 +217,7 @@ await test("runtime config resolves error stream references without separate con
           from: -10,
           to: 11,
           callSemantics: { functionCall: { async: true } },
-          properties: {}
+          properties: new Properties()
         }
       ]
     };
@@ -234,7 +237,7 @@ await test("runtime config resolves error stream references without separate con
       () =>
         new RuntimeConfig({
           ...config,
-          links: [{ from: -404, to: 11, properties: {} }]
+          links: [{ from: -404, to: 11, properties: new Properties() }]
         }),
       /references missing stream/
     );
@@ -260,7 +263,7 @@ await test("reload retains the last valid snapshot and publishes a valid one onc
 
   const next = new RuntimeConfig({
     ...canonicalConfig(),
-    properties: { revision: 2 }
+    properties: new Properties({ revision: 2 })
   });
   assert.equal(
     await store.reload(
@@ -279,12 +282,17 @@ await test("published pool sizes resize the existing runtime pools", async () =>
   const initial = canonicalConfig();
   const service = initial.services[0];
   assert.ok(service !== undefined);
-  const poolConfig = { name: "workers", executorsCount: 1, queueCapacity: 0, properties: {} };
+  const poolConfig = {
+    name: "workers",
+    executorsCount: 1,
+    queueCapacity: 0,
+    properties: new Properties()
+  };
   const priorityPoolConfig = {
     name: "priority-workers",
     executorsCount: 2,
     queueCapacity: 0,
-    properties: {}
+    properties: new Properties()
   };
   const withPool: CanonicalConfig = {
     ...initial,
@@ -302,7 +310,7 @@ await test("published pool sizes resize the existing runtime pools", async () =>
         callSemantics: {
           priorityTaskPool: { poolName: "priority-workers", priority: 10 }
         },
-        properties: {}
+        properties: new Properties()
       }
     ]
   };
@@ -331,16 +339,24 @@ await test("published pool sizes resize the existing runtime pools", async () =>
   assert.equal(priorityPool.executorsCount(), 4);
 
   const published = store.current();
-  assert.throws(() => {
-    store.publish(
-      new RuntimeConfig({
-        ...withPool,
-        services: [{ ...service, defaultCallSemantics: undefined }],
-        pools: [],
-        links: []
-      })
-    );
-  }, /pool config workers not found/);
+  assert.throws(
+    () => {
+      store.publish(
+        new RuntimeConfig({
+          ...withPool,
+          services: [{ ...service, defaultCallSemantics: undefined }],
+          pools: [],
+          links: []
+        })
+      );
+    },
+    (error: unknown) =>
+      error instanceof AggregateError &&
+      error.errors.some(
+        (cause: unknown) =>
+          cause instanceof Error && cause.message.includes("pool config workers not found")
+      )
+  );
   assert.equal(store.current(), published);
   assert.equal(pool.executorsCount(), 3);
   assert.equal(priorityPool.executorsCount(), 4);

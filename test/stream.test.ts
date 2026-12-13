@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -15,7 +16,7 @@ import { makeTestEnvironment } from "./support/environment.js";
 const streamConfig: StreamConfig = {
   id: 10,
   name: "processOrder",
-  properties: {},
+  properties: new Properties(),
   type: "Input",
   pipeline: "main",
   idService: 1,

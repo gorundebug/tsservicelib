@@ -1,4 +1,9 @@
-import { requireS3AWSDataConnectorConfig, requirePostgreSQLKyselyDataConnectorConfig, requireQueryEndpointConfig } from "./query.js";
+import { Properties as TypedProperties } from "./properties.js";
+import {
+  requireS3AWSDataConnectorConfig,
+  requirePostgreSQLKyselyDataConnectorConfig,
+  requireQueryEndpointConfig
+} from "./query.js";
 import { requirePulsarDataConnectorConfig, requirePulsarEndpointConfig } from "./pulsar.js";
 import {
   requireRedisStreamsDataConnectorConfig,
@@ -222,7 +227,9 @@ function integerArray(value: unknown, path: string): readonly number[] {
 }
 
 function properties(source: RecordValue, known: ReadonlySet<string>): Properties {
-  return Object.fromEntries(Object.entries(source).filter(([key]) => !known.has(key)));
+  return new TypedProperties(
+    Object.fromEntries(Object.entries(source).filter(([key]) => !known.has(key)))
+  );
 }
 
 const identityKeys = new Set(["id", "name"]);
@@ -540,7 +547,8 @@ function parseStream(source: RecordValue, path: string): AnyStreamConfig {
 }
 
 const connectorKeys = new Set([
-  "region", "forcePathStyle",
+  "region",
+  "forcePathStyle",
   "connectionString",
   "adminUrl",
   "adminToken",
@@ -592,18 +600,23 @@ function parseConnector(source: RecordValue, path: string): AnyDataConnectorConf
   switch (type) {
     case 18:
       return requireS3AWSDataConnectorConfig({
-        ...common, type: 18,
+        ...common,
+        type: 18,
         region: stringValue(source["region"], `${path}.region`),
         address: optionalString(source.address, `${path}.address`),
         forcePathStyle: optionalBoolean(source["forcePathStyle"], `${path}.forcePathStyle`) ?? false
       });
     case 13:
       return requirePostgreSQLKyselyDataConnectorConfig({
-        ...common, type: 13,
+        ...common,
+        type: 13,
         connectionString: stringValue(source["connectionString"], `${path}.connectionString`),
-        connectionsCount: optionalInteger(source.connectionsCount, `${path}.connectionsCount`) ?? 10,
-        connectTimeoutMs: optionalInteger(source["connectTimeoutMs"], `${path}.connectTimeoutMs`) ?? 0,
-        operationTimeoutMs: optionalInteger(source["operationTimeoutMs"], `${path}.operationTimeoutMs`) ?? 0
+        connectionsCount:
+          optionalInteger(source.connectionsCount, `${path}.connectionsCount`) ?? 10,
+        connectTimeoutMs:
+          optionalInteger(source["connectTimeoutMs"], `${path}.connectTimeoutMs`) ?? 0,
+        operationTimeoutMs:
+          optionalInteger(source["operationTimeoutMs"], `${path}.operationTimeoutMs`) ?? 0
       });
     case 1:
       return {
@@ -775,7 +788,10 @@ function parseConnector(source: RecordValue, path: string): AnyDataConnectorConf
 }
 
 const endpointKeys = new Set([
-  "queryOperation", "fetchSize", "sqlFile", "bucket",
+  "queryOperation",
+  "fetchSize",
+  "sqlFile",
+  "bucket",
   "subscriptionName",
   "subscriptionType",
   "createSubscription",
@@ -871,14 +887,18 @@ function parseEndpoint(
   };
   const functions = functionFields(source, path);
   if (connectorType === 13 || connectorType === 18) {
-    return requireQueryEndpointConfig({
-      ...common, ...functions,
-      enabled: optionalBoolean(source.enabled, `${path}.enabled`) ?? true,
-      queryOperation: stringValue(source["queryOperation"], `${path}.queryOperation`),
-      fetchSize: optionalInteger(source["fetchSize"], `${path}.fetchSize`) ?? 256,
-      sqlFile: optionalString(source["sqlFile"], `${path}.sqlFile`),
-      bucket: optionalString(source["bucket"], `${path}.bucket`)
-    }, connectorType);
+    return requireQueryEndpointConfig(
+      {
+        ...common,
+        ...functions,
+        enabled: optionalBoolean(source.enabled, `${path}.enabled`) ?? true,
+        queryOperation: stringValue(source["queryOperation"], `${path}.queryOperation`),
+        fetchSize: optionalInteger(source["fetchSize"], `${path}.fetchSize`) ?? 256,
+        sqlFile: optionalString(source["sqlFile"], `${path}.sqlFile`),
+        bucket: optionalString(source["bucket"], `${path}.bucket`)
+      },
+      connectorType
+    );
   }
   if (connectorType === 11) {
     for (const k of [

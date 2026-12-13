@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import { JsonLogger } from "../dist/runtime/logging/json.js";
 const queryFixtureLogger = new JsonLogger({ write() {} });
 import assert from "node:assert/strict";
@@ -155,7 +156,7 @@ test("PostgreSQL connector startup cancellation", async () => {
     name: "Database",
     type: 13,
     implementation: "node/kysely",
-    properties: {},
+    properties: new Properties(),
     connectionString: `postgresql://user:test-only@127.0.0.1:${port}/test`,
     connectionsCount: 1,
     connectTimeoutMs: 500,
@@ -193,7 +194,7 @@ test("PostgreSQL connector idle failure recovery", { skip: !dsn }, async () => {
       name: "Database",
       type: 13,
       implementation: "node/kysely",
-      properties: {},
+      properties: new Properties(),
       connectionString: dsn,
       connectionsCount: 1,
       connectTimeoutMs: 500,

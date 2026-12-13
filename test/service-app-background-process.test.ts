@@ -14,9 +14,10 @@ for (const graphOnly of [false, true]) {
             `
         import { Context, MessageContext, ServiceApp, RuntimeConfig, RuntimeConfigStore,
           NoopMetricsEngine, noopLogger } from '@gorundebug/tsservicelib/runtime';
+        import { Properties } from '@gorundebug/tsservicelib/runtime/config';
         const kind = ${JSON.stringify(kind)};
         const config = {
-          services: [{ id: 1, name: 'orders', color: '#000000', properties: {},
+          services: [{ id: 1, name: 'orders', color: '#000000', properties: new Properties(),
             environment: 'test', grpcHost: '127.0.0.1', grpcPort: 0,
             httpHost: '127.0.0.1', httpPort: 0, metricsHandler: '/metrics',
             shutdownTimeout: 1000, statusHandler: '/status', startupHandler: '/health/startup',
@@ -25,8 +26,8 @@ for (const graphOnly of [false, true]) {
             defaultCallSemantics: kind === 'fifo' ? {taskPool: {poolName: 'workers'}}
               : kind === 'priority' ? {priorityTaskPool: {poolName: 'workers', priority: 0}}
               : {functionCall: {async: false}} }],
-          pools: [{name: 'workers', executorsCount: 1, queueCapacity: 0, properties: {}}],
-          streams: [], dataConnectors: [], endpoints: [], links: [], modules: [], types: [], properties: {}
+          pools: [{name: 'workers', executorsCount: 1, queueCapacity: 0, properties: new Properties()}],
+          streams: [], dataConnectors: [], endpoints: [], links: [], modules: [], types: [], properties: new Properties()
         };
         const logger = {...noopLogger, error(context) {
           console.log('error-owner:' + context.streamId());

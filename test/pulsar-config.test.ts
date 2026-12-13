@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -14,7 +15,7 @@ const connector: PulsarDataConnectorConfig = {
   name: "events",
   type: 11,
   implementation: "pulsar-client-node",
-  properties: {},
+  properties: new Properties(),
   servers: ["pulsar://localhost:6650"],
   adminUrl: "http://localhost:8080",
   connectTimeoutMs: 2000,
@@ -24,7 +25,7 @@ const endpoint: PulsarEndpointConfig = {
   id: 2,
   name: "events-in",
   idDataConnector: 1,
-  properties: {},
+  properties: new Properties(),
   enabled: true,
   topic: "persistent://public/default/events",
   subscriptionName: "workers"
@@ -49,8 +50,8 @@ await test("Pulsar parsing uses connector identity, preserves flags and custom p
   });
   const c = requirePulsarDataConnectorConfig(parsed.dataConnectors[0]);
   assert.equal(c.adminUrl, connector.adminUrl);
-  assert.equal(c.properties["customValue"], "keep");
-  assert.equal(c.properties["adminUrl"], undefined);
+  assert.equal(c.properties.string("customValue"), "keep");
+  assert.equal(c.properties.string("adminUrl"), undefined);
   const input = requirePulsarEndpointConfig(parsed.endpoints[0]);
   const output = requirePulsarEndpointConfig(parsed.endpoints[1]);
   assert.equal(input.createSubscription, false);
@@ -138,7 +139,7 @@ await test("Pulsar adminToken is typed runtime config with explicit TLS identity
   const c = requirePulsarDataConnectorConfig(parsed.dataConnectors[0]);
   assert.equal(c.adminToken, "admin-secret");
   assert.equal(c.token, "native");
-  assert.equal(c.properties["adminToken"], undefined);
+  assert.equal(c.properties.string("adminToken"), undefined);
   assert.throws(
     () => requirePulsarDataConnectorConfig({ ...connector, adminToken: "secret\r\nheader" }),
     /adminToken/

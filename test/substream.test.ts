@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -26,7 +27,7 @@ import { makeTestEnvironment } from "./support/environment.js";
 
 function configs(first = 1): readonly [SubStreamConfig, MapStreamConfig] {
   const common = {
-    properties: {},
+    properties: new Properties(),
     pipeline: "main",
     idService: 1,
     idSources: [],
@@ -322,7 +323,7 @@ function workflowEnvironment(fail = false): TemporalWorkflowEnvironment {
       ...service,
       defaultCallSemantics: { taskPool: { poolName: "worker" } }
     })),
-    pools: [{ name: "worker", executorsCount: 2, queueCapacity: 8, properties: {} }]
+    pools: [{ name: "worker", executorsCount: 2, queueCapacity: 8, properties: new Properties() }]
   };
   const environment = new TemporalWorkflowEnvironment(config, 1, makeDefaultSerdeRegistry(), {
     logger: noopLogger,

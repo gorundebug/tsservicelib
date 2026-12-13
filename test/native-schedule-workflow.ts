@@ -1,3 +1,4 @@
+import { serializeConfigSnapshot } from "@gorundebug/tsservicelib/runtime/config";
 /** Explicit native check, NOT part of the default node:test suite.
  * node dist-test/test/native-schedule-workflow.js 127.0.0.1:PORT
  * The caller owns the isolated, disposable Temporal dev server.
@@ -36,7 +37,7 @@ try {
     for (const mode of ["scheduled", "continuation", "deadline", "cancelled"] as const) {
       const request: EndpointWorkflowRequest = {
         executionType: "Workflow",
-        runtimeConfig: nativeScheduleConfig(),
+        runtimeConfig: serializeConfigSnapshot(nativeScheduleConfig()),
         telemetry: { noopMetrics: true, noopTracing: true },
         activityType: "unused",
         activityStartToCloseTimeout: 1000,

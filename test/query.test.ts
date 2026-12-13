@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { StreamContext } from "@gorundebug/tsservicelib/dataquery";
@@ -20,7 +21,7 @@ function sourceConfig(id: number): StreamConfig {
   return {
     id,
     name: `source-${String(id)}`,
-    properties: {},
+    properties: new Properties(),
     type: "Map",
     pipeline: "main",
     idService: 1,
@@ -35,7 +36,7 @@ function queryConfig(id: number, source: number): QueryStreamConfig {
   return {
     id,
     name: `sink-${String(id)}`,
-    properties: {},
+    properties: new Properties(),
     type: "Query",
     pipeline: "main",
     idService: 1,
@@ -59,8 +60,10 @@ function resultConfig(id: number, source: number): StreamConfig {
 
 function environment(configs: readonly StreamConfig[]) {
   return makeTestEnvironment(configs, {
-    dataConnectors: [{ id: 10, name: "grpc", type: 4, properties: {}, implementation: "grpc" }],
-    endpoints: [{ id: 100, name: "remote", properties: {}, idDataConnector: 10 }]
+    dataConnectors: [
+      { id: 10, name: "grpc", type: 4, properties: new Properties(), implementation: "grpc" }
+    ],
+    endpoints: [{ id: 100, name: "remote", properties: new Properties(), idDataConnector: 10 }]
   });
 }
 
@@ -184,9 +187,19 @@ await test("disabled Query endpoint does not invoke its handler", async () => {
   const sourceCfg = sourceConfig(10);
   const queryCfg = queryConfig(11, 10);
   const env = makeTestEnvironment([sourceCfg, queryCfg], {
-    dataConnectors: [{ id: 10, name: "custom", type: 4, properties: {}, implementation: "custom" }],
+    dataConnectors: [
+      { id: 10, name: "custom", type: 4, properties: new Properties(), implementation: "custom" }
+    ],
     endpoints: [
-      { ...{ id: 100, name: "disabled", properties: {}, idDataConnector: 10, enabled: false } }
+      {
+        ...{
+          id: 100,
+          name: "disabled",
+          properties: new Properties(),
+          idDataConnector: 10,
+          enabled: false
+        }
+      }
     ]
   });
   const errorType = registerTestSerdeType(
@@ -214,7 +227,10 @@ await test(
       await import("@gorundebug/tsservicelib/runtime");
     const inputCfg = sourceConfig(10),
       outputCfg = resultConfig(12, 11);
-    const queryCfg = { ...queryConfig(11, 10), properties: { requestBudgetMs: 1000 } };
+    const queryCfg = {
+      ...queryConfig(11, 10),
+      properties: new Properties({ requestBudgetMs: 1000 })
+    };
     const pool = new TaskPool({ name: "query-results", executorsCount: 1 });
     const pools = new Map([[pool.name(), pool]]);
     const factory = new RuntimeCallerFactory({
@@ -227,14 +243,27 @@ await test(
     const env = makeTestEnvironment([inputCfg, queryCfg, outputCfg], {
       callerFactory: factory,
       taskPools: pools,
-      pools: [{ name: pool.name(), executorsCount: 1, queueCapacity: 0, properties: {} }],
+      pools: [
+        { name: pool.name(), executorsCount: 1, queueCapacity: 0, properties: new Properties() }
+      ],
       links: [
-        { from: 11, to: 12, properties: {}, callSemantics: { taskPool: { poolName: pool.name() } } }
+        {
+          from: 11,
+          to: 12,
+          properties: new Properties(),
+          callSemantics: { taskPool: { poolName: pool.name() } }
+        }
       ],
       dataConnectors: [
-        { id: 10, name: "database", type: 4, properties: {}, implementation: "custom" }
+        {
+          id: 10,
+          name: "database",
+          type: 4,
+          properties: new Properties(),
+          implementation: "custom"
+        }
       ],
-      endpoints: [{ id: 100, name: "rows", properties: {}, idDataConnector: 10 }]
+      endpoints: [{ id: 100, name: "rows", properties: new Properties(), idDataConnector: 10 }]
     });
     env.serdeRegistry().registerStreamErrorType(
       queryCfg.id,
@@ -268,7 +297,7 @@ await test(
     let ends = 0;
     const checkContext = (sc: StreamContext<string, number, Error>): void => {
       assert.equal(sc.stream, query);
-      assert.equal(sc.stream.config().properties["requestBudgetMs"], 1000);
+      assert.equal(sc.stream.config().properties.int("requestBudgetMs"), 1000);
       assert.equal(sc.logger, env.log());
     };
     makeEndpointConsumer(

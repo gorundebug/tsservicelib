@@ -1,6 +1,7 @@
 import type { CanonicalConfig, DataConnectorConfig, EndpointConfig, LinkConfig, ModuleConfig, PoolConfig, ServiceConfig, StreamConfig, TypeConfig } from "./types.js";
 export declare class RuntimeConfig<T extends CanonicalConfig = CanonicalConfig> {
     #private;
+    generation(): number;
     constructor(config: T);
     config(): T;
     serviceByName(name: string): ServiceConfig | undefined;

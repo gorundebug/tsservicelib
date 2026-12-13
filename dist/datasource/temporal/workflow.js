@@ -6,4 +6,5 @@ export * from "./workflow-sink.js";
 export * from "./workflows.js";
 export { makeScheduleTrigger, ScheduleBackend } from "../../runtime/schedule.js";
 export { currentTemporalWorkflowMessageContext } from "./workflow-context-interceptor.js";
+export { deserializeConfigSnapshot } from "../../runtime/config/snapshot.js";
 //# sourceMappingURL=workflow.js.map

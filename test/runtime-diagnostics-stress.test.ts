@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -50,7 +51,7 @@ function config(): CanonicalConfig {
         id: 1,
         name: SERVICE,
         color: "#000000",
-        properties: {},
+        properties: new Properties(),
         environment: "test",
         grpcHost: "127.0.0.1",
         grpcPort: 0,
@@ -72,7 +73,7 @@ function config(): CanonicalConfig {
     links: [],
     modules: [],
     types: [],
-    properties: {}
+    properties: new Properties()
   };
 }
 

@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -13,7 +14,7 @@ const base: RedisStreamsDataConnectorConfig = {
   name: "redis",
   type: 10,
   implementation: "node-redis",
-  properties: {},
+  properties: new Properties(),
   servers: ["redis://localhost:6379"],
   redisDatabase: 0,
   connectTimeoutMs: 2000,
@@ -48,8 +49,8 @@ await test("Redis Streams canonical fields, default database/timeouts and explic
   assert.equal(dc.redisDatabase, 0);
   assert.equal(dc.connectTimeoutMs, 2000);
   assert.equal(dc.operationTimeoutMs, 5000);
-  assert.equal(dc.properties["business"], "retained");
-  assert.equal(ep.properties["streamKey"], undefined);
+  assert.equal(dc.properties.string("business"), "retained");
+  assert.equal(ep.properties.string("streamKey"), undefined);
   assert.equal(ep.createConsumerGroup, false);
   assert.equal(ep.createStream, undefined);
   validateRedisStreamsEndpoint(ep, false);
@@ -92,7 +93,7 @@ const ep: RedisStreamsEndpointConfig = {
   id: 2,
   name: "input",
   idDataConnector: 1,
-  properties: {},
+  properties: new Properties(),
   enabled: true,
   streamKey: "key",
   consumerGroup: "group"

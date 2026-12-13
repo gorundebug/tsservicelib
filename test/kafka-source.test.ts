@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import { observeCancellationListeners } from "./support/cancellation-listeners.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -38,7 +39,7 @@ import { makeTestEnvironment, makeTestEnvironmentWithStore } from "./support/env
 const inputConfig: InputStreamConfig = {
   id: 1,
   name: "orderProcessed",
-  properties: {},
+  properties: new Properties(),
   type: "Input",
   pipeline: "main",
   idService: 1,
@@ -52,7 +53,7 @@ const inputConfig: InputStreamConfig = {
 const resultConfig: StreamConfig = {
   id: 3,
   name: "handled",
-  properties: {},
+  properties: new Properties(),
   type: "Map",
   pipeline: "main",
   idService: 1,
@@ -71,7 +72,7 @@ const connector: KafkaDataConnectorConfig = {
   name: "events",
   type: 3,
   implementation: "confluent/kafka-javascript",
-  properties: {},
+  properties: new Properties(),
   brokers: "redpanda:9092",
   dialTimeout: 250,
   usePartitioner: false,
@@ -83,7 +84,7 @@ const endpoint: KafkaEndpointConfig = {
   id: 100,
   name: "orderProcessed",
   idDataConnector: 10,
-  properties: {},
+  properties: new Properties(),
   enabled: true,
   createTopic: true,
   topic: "order-processed",
@@ -196,7 +197,11 @@ class Control implements KafkaConsumerControl {
 
 class Handler implements EndpointHandler<undefined, string, string, Error> {
   public readonly transportErrors: Error[] = [];
-  public onError(context: MessageContext, stream: StreamContext<string, string, Error>, error: Error): void | Promise<void> {
+  public onError(
+    context: MessageContext,
+    stream: StreamContext<string, string, Error>,
+    error: Error
+  ): void | Promise<void> {
     this.transportErrors.push(error);
     return stream.errorCollect(context, error);
   }
@@ -204,7 +209,9 @@ class Handler implements EndpointHandler<undefined, string, string, Error> {
   public beginStreamId: string | undefined;
   public consumeStreamId: string | undefined;
   public beginMetadata: ReadonlyMap<string, string> = new Map();
-  public restoreCheckpoint(): ReadonlyMap<number, bigint> | null { return null; }
+  public restoreCheckpoint(): ReadonlyMap<number, bigint> | null {
+    return null;
+  }
   public concurrency(): number {
     return 1;
   }
@@ -302,41 +309,61 @@ await test("Kafka source correlates a pipeline result before marking the offset"
 });
 
 for (const tracingEnabled of [false, true]) {
-await test(`Kafka reserved header case is normalized with tracing=${String(tracingEnabled)}`, async () => {
-  const environment = makeTestEnvironment([inputConfig, resultConfig], {
-    dataConnectors: [connector], endpoints: [endpoint],
-    ...(tracingEnabled ? { tracing: new TestTracing() } : {})
+  await test(`Kafka reserved header case is normalized with tracing=${String(tracingEnabled)}`, async () => {
+    const environment = makeTestEnvironment([inputConfig, resultConfig], {
+      dataConnectors: [connector],
+      endpoints: [endpoint],
+      ...(tracingEnabled ? { tracing: new TestTracing() } : {})
+    });
+    environment.serdeRegistry().registerStreamErrorType(inputConfig.id, errorSerdeType);
+    const input = makeInputStream<string, string, Error>(inputConfig, environment);
+    const result = new ConsumedStream(
+      resultConfig,
+      environment,
+      environment.serde(stringSerdeType)
+    );
+    input.setSource(result);
+    input.setConsumer(new FeedbackStream(result));
+    const factory = new Factory();
+    const handler = new Handler();
+    makeKafkaEndpointConsumer(input, handler, factory);
+    const source = environment.dataSourceById(10);
+    assert.ok(source);
+    const owner = new Context();
+    await source.start(owner);
+    try {
+      const headers = new Map([
+        ["TRACESTATE", Buffer.from("vendor=first")],
+        ["tracestate", Buffer.from("vendor=last")],
+        ["BAGGAGE", Buffer.from("tenant=test")],
+        ["business", Buffer.from([255, 0])]
+      ]);
+      await factory.consumerInstance.feed(
+        {
+          topic: "order-processed",
+          partition: 0,
+          offset: 7n,
+          key: undefined,
+          value: Buffer.from("order-1"),
+          headers
+        },
+        new Control()
+      );
+      assert.equal(
+        handler.beginMetadata.get("tracestate"),
+        tracingEnabled ? "vendor=last" : undefined
+      );
+      assert.equal(
+        handler.beginMetadata.get("baggage"),
+        tracingEnabled ? "tenant=test" : undefined
+      );
+      assert.equal(handler.beginMetadata.has("business"), false);
+      assert.deepEqual(headers.get("business"), Buffer.from([255, 0]));
+      assert.deepEqual(handler.events, ["begin", "consume:order-1", "end"]);
+    } finally {
+      await source.stop(owner);
+    }
   });
-  environment.serdeRegistry().registerStreamErrorType(inputConfig.id, errorSerdeType);
-  const input = makeInputStream<string, string, Error>(inputConfig, environment);
-  const result = new ConsumedStream(resultConfig, environment, environment.serde(stringSerdeType));
-  input.setSource(result);
-  input.setConsumer(new FeedbackStream(result));
-  const factory = new Factory();
-  const handler = new Handler();
-  makeKafkaEndpointConsumer(input, handler, factory);
-  const source = environment.dataSourceById(10);
-  assert.ok(source);
-  const owner = new Context();
-  await source.start(owner);
-  try {
-    const headers = new Map([
-      ["TRACESTATE", Buffer.from("vendor=first")],
-      ["tracestate", Buffer.from("vendor=last")],
-      ["BAGGAGE", Buffer.from("tenant=test")],
-      ["business", Buffer.from([255, 0])]
-    ]);
-    await factory.consumerInstance.feed({ topic: "order-processed", partition: 0,
-      offset: 7n, key: undefined, value: Buffer.from("order-1"), headers }, new Control());
-    assert.equal(handler.beginMetadata.get("tracestate"), tracingEnabled ? "vendor=last" : undefined);
-    assert.equal(handler.beginMetadata.get("baggage"), tracingEnabled ? "tenant=test" : undefined);
-    assert.equal(handler.beginMetadata.has("business"), false);
-    assert.deepEqual(headers.get("business"), Buffer.from([255, 0]));
-    assert.deepEqual(handler.events, ["begin", "consume:order-1", "end"]);
-  } finally {
-    await source.stop(owner);
-  }
-});
 }
 
 await test("disabled Kafka source remains registered without connecting", async () => {
@@ -381,7 +408,10 @@ await test("Kafka source reconnects with the current broker configuration", asyn
   factory.consumers[0]?.fail(new Error("broker transport failed"));
   await waitFor(() => factory.consumers.length === 2);
 
-  assert.deepEqual(handler.transportErrors.map(error => error.message), ["broker transport failed"]);
+  assert.deepEqual(
+    handler.transportErrors.map((error) => error.message),
+    ["broker transport failed"]
+  );
   assert.deepEqual(handler.events, []);
 
   assert.deepEqual(factory.brokerAttempts, [
@@ -404,7 +434,8 @@ async function waitFor(predicate: () => boolean): Promise<void> {
 
 function makeContextHarness(handler = new Handler()) {
   const environment = makeTestEnvironment([inputConfig, resultConfig], {
-    dataConnectors: [connector], endpoints: [endpoint]
+    dataConnectors: [connector],
+    endpoints: [endpoint]
   });
   environment.serdeRegistry().registerStreamErrorType(inputConfig.id, errorSerdeType);
   const input = makeInputStream<string, string, Error>(inputConfig, environment);
@@ -416,8 +447,12 @@ function makeContextHarness(handler = new Handler()) {
   const dataSource = environment.dataSourceById(connector.id);
   assert.ok(dataSource);
   const record: KafkaRecord = {
-    topic: endpoint.topic, partition: 0, offset: 9n, key: undefined,
-    value: Buffer.from("owned-record"), headers: new Map()
+    topic: endpoint.topic,
+    partition: 0,
+    offset: 9n,
+    key: undefined,
+    value: Buffer.from("owned-record"),
+    headers: new Map()
   };
   return { dataSource, factory, handler, record };
 }
@@ -447,8 +482,10 @@ await test("Kafka message and pending-store contexts inherit the source owner", 
     assert.equal(rotationOwner.cancelled(), true);
     assert.equal(received.signal().reason, failure);
     const next = new Control();
-    await assert.rejects(factory.consumerInstance.feed(record, next),
-      (error: unknown) => error === failure);
+    await assert.rejects(
+      factory.consumerInstance.feed(record, next),
+      (error: unknown) => error === failure
+    );
     assert.deepEqual(next.marked, []);
     assert.equal(begin.mock.calls.length, 1);
   } finally {
@@ -499,19 +536,26 @@ await test("Kafka drain timeout retains an active result callback without markin
   const handler = new Handler();
   const entered = Promise.withResolvers<undefined>();
   const release = Promise.withResolvers<undefined>();
-  t.mock.method(handler, "consumeMessage", async (
-    context: MessageContext, stream: StreamContext<string, string, Error>, _state: undefined,
-    message: ConsumerMessage, result: ResultContext<undefined, string, string, Error>
-  ) => {
-    result.setResultCallback("owned-record", async () => {
-      entered.resolve(undefined);
-      await release.promise;
-      message.markMessage("processed");
-      result.done();
-      return true;
-    });
-    await stream.collect(context, "owned-record");
-  });
+  t.mock.method(
+    handler,
+    "consumeMessage",
+    async (
+      context: MessageContext,
+      stream: StreamContext<string, string, Error>,
+      _state: undefined,
+      message: ConsumerMessage,
+      result: ResultContext<undefined, string, string, Error>
+    ) => {
+      result.setResultCallback("owned-record", async () => {
+        entered.resolve(undefined);
+        await release.promise;
+        message.markMessage("processed");
+        result.done();
+        return true;
+      });
+      await stream.collect(context, "owned-record");
+    }
+  );
   const { dataSource, factory, record } = makeContextHarness(handler);
   const owner = new Context();
   await dataSource.start(owner);
@@ -524,7 +568,10 @@ await test("Kafka drain timeout retains an active result callback without markin
     assert.deepEqual(control.marked, []);
     await assert.rejects(dataSource.start(owner), /already started/);
     let stopped = false;
-    retry = dataSource.stop(owner).then(() => { stopped = true; return undefined; });
+    retry = dataSource.stop(owner).then(() => {
+      stopped = true;
+      return undefined;
+    });
     await new Promise<void>((resolve) => setImmediate(resolve));
     assert.equal(stopped, false);
     release.resolve(undefined);
@@ -628,29 +675,51 @@ await test("Kafka startup rejects an already cancelled owner without allocating 
   const controller = new AbortController();
   const reason = new Error("startup cancelled before allocation");
   controller.abort(reason);
-  await assert.rejects(dataSource.start(new Context(controller.signal)), (error) => error === reason);
+  await assert.rejects(
+    dataSource.start(new Context(controller.signal)),
+    (error) => error === reason
+  );
   assert.equal(factory.adminInstance.connects, 0);
   assert.equal(factory.consumerInstance.connected, false);
 });
 
-for (const phase of ["admin-connect", "metadata", "admin-close", "consumer-connect", "subscribe"] as const) {
+for (const phase of [
+  "admin-connect",
+  "metadata",
+  "admin-close",
+  "consumer-connect",
+  "subscribe"
+] as const) {
   await test(`Kafka startup cancellation retains ${phase} until cleanup finishes`, async (t) => {
     const { dataSource, factory } = makeContextHarness();
     const entered = Promise.withResolvers<undefined>();
     const release = Promise.withResolvers<undefined>();
     const admin = factory.adminInstance;
     const consumer = factory.consumerInstance;
-    const gate = async (): Promise<void> => { entered.resolve(undefined); await release.promise; };
+    const gate = async (): Promise<void> => {
+      entered.resolve(undefined);
+      await release.promise;
+    };
     if (phase === "admin-connect") t.mock.method(admin, "connect", gate);
-    if (phase === "metadata") t.mock.method(admin, "partitionCount", async () => { await gate(); return 2; });
+    if (phase === "metadata")
+      t.mock.method(admin, "partitionCount", async () => {
+        await gate();
+        return 2;
+      });
     if (phase === "admin-close") t.mock.method(admin, "disconnect", gate);
     if (phase === "consumer-connect") {
       const connect = consumer.connect.bind(consumer);
-      t.mock.method(consumer, "connect", async () => { await gate(); await connect(); });
+      t.mock.method(consumer, "connect", async () => {
+        await gate();
+        await connect();
+      });
     }
     if (phase === "subscribe") {
       const subscribe = consumer.subscribe.bind(consumer);
-      t.mock.method(consumer, "subscribe", async (topic: string) => { await gate(); await subscribe(topic); });
+      t.mock.method(consumer, "subscribe", async (topic: string) => {
+        await gate();
+        await subscribe(topic);
+      });
     }
     const adminClosed = t.mock.method(admin, "disconnect");
     const consumerClosed = t.mock.method(consumer, "disconnect");
@@ -664,14 +733,19 @@ for (const phase of ["admin-connect", "metadata", "admin-close", "consumer-conne
       controller.abort(reason);
       await rejected;
       await assert.rejects(dataSource.start(new Context()), /already started/);
-      await assert.rejects(dataSource.stop(new Context().bounded(5)), { name: "RuntimeDrainTimeoutError" });
+      await assert.rejects(dataSource.stop(new Context().bounded(5)), {
+        name: "RuntimeDrainTimeoutError"
+      });
       assert.equal(runs.mock.calls.length, 0);
     } finally {
       release.resolve(undefined);
       await dataSource.stop(new Context().bounded(2_000));
     }
     assert.equal(adminClosed.mock.calls.length, 1);
-    assert.equal(consumerClosed.mock.calls.length, phase === "consumer-connect" || phase === "subscribe" ? 1 : 0);
+    assert.equal(
+      consumerClosed.mock.calls.length,
+      phase === "consumer-connect" || phase === "subscribe" ? 1 : 0
+    );
     assert.equal(consumer.connected, false);
     assert.equal(runs.mock.calls.length, 0);
     await dataSource.start(new Context());
@@ -711,10 +785,14 @@ for (const kind of ["admin", "consumer"] as const) {
     } else {
       const reported = Promise.withResolvers<Error>();
       const errors: Error[] = [];
-      t.mock.method(handler, "onError", (_context: MessageContext, _stream: StreamContext<string, string, Error>, error: Error) => {
-        errors.push(error);
-        if (error === failure) reported.resolve(error);
-      });
+      t.mock.method(
+        handler,
+        "onError",
+        (_context: MessageContext, _stream: StreamContext<string, string, Error>, error: Error) => {
+          errors.push(error);
+          if (error === failure) reported.resolve(error);
+        }
+      );
       await dataSource.start(new Context());
       assert.equal(await reported.promise, failure);
       assert.deepEqual(errors, [cleanupFailure, failure]);
@@ -735,14 +813,20 @@ await test("Kafka stop during startup prevents a late connection from starting c
   const release = Promise.withResolvers<undefined>();
   const consumer = factory.consumerInstance;
   const connect = consumer.connect.bind(consumer);
-  t.mock.method(consumer, "connect", async () => { entered.resolve(undefined); await release.promise; await connect(); });
+  t.mock.method(consumer, "connect", async () => {
+    entered.resolve(undefined);
+    await release.promise;
+    await connect();
+  });
   const runs = t.mock.method(consumer, "run");
   const starting = dataSource.start(new Context());
 
   try {
     await entered.promise;
     await starting;
-    await assert.rejects(dataSource.stop(new Context().bounded(5)), { name: "RuntimeDrainTimeoutError" });
+    await assert.rejects(dataSource.stop(new Context().bounded(5)), {
+      name: "RuntimeDrainTimeoutError"
+    });
   } finally {
     release.resolve(undefined);
     await starting;
@@ -754,7 +838,8 @@ await test("Kafka stop during startup prevents a late connection from starting c
 
 await test("Kafka stop retains a pending reconnect without stopping an unconnected consumer", async (t) => {
   const environment = makeTestEnvironment([inputConfig, resultConfig], {
-    dataConnectors: [connector], endpoints: [endpoint]
+    dataConnectors: [connector],
+    endpoints: [endpoint]
   });
   environment.serdeRegistry().registerStreamErrorType(inputConfig.id, errorSerdeType);
   const input = makeInputStream<string, string, Error>(inputConfig, environment);
@@ -768,9 +853,19 @@ await test("Kafka stop retains a pending reconnect without stopping an unconnect
     const client = makeConsumer(brokers) as FakeConsumer;
     if (factory.consumers.length === 2) {
       const connect = client.connect.bind(client);
-      t.mock.method(client, "connect", async () => { entered.resolve(undefined); await release.promise; await connect(); });
-      t.mock.method(client, "stop", () => { prematureStops += 1; return Promise.resolve(); });
-      t.mock.method(client, "run", () => { lateRuns += 1; return Promise.resolve(); });
+      t.mock.method(client, "connect", async () => {
+        entered.resolve(undefined);
+        await release.promise;
+        await connect();
+      });
+      t.mock.method(client, "stop", () => {
+        prematureStops += 1;
+        return Promise.resolve();
+      });
+      t.mock.method(client, "run", () => {
+        lateRuns += 1;
+        return Promise.resolve();
+      });
     }
     return client;
   });
@@ -781,7 +876,9 @@ await test("Kafka stop retains a pending reconnect without stopping an unconnect
   factory.consumers[0]?.fail(new Error("reconnect required"));
   try {
     await entered.promise;
-    await assert.rejects(dataSource.stop(new Context().bounded(5)), { name: "RuntimeDrainTimeoutError" });
+    await assert.rejects(dataSource.stop(new Context().bounded(5)), {
+      name: "RuntimeDrainTimeoutError"
+    });
     assert.equal(prematureStops, 0);
   } finally {
     release.resolve(undefined);
@@ -795,11 +892,16 @@ await test("Kafka stop retains a pending reconnect without stopping an unconnect
 for (const mode of ["begin", "consume", "end", "callback", "done-callback"] as const) {
   await test(`Kafka request failure reaches transport: ${mode}`, async (t) => {
     const environment = makeTestEnvironment([inputConfig, resultConfig], {
-      dataConnectors: [connector], endpoints: [endpoint]
+      dataConnectors: [connector],
+      endpoints: [endpoint]
     });
     environment.serdeRegistry().registerStreamErrorType(inputConfig.id, errorSerdeType);
     const input = makeInputStream<string, string, Error>(inputConfig, environment);
-    const result = new ConsumedStream(resultConfig, environment, environment.serde(stringSerdeType));
+    const result = new ConsumedStream(
+      resultConfig,
+      environment,
+      environment.serde(stringSerdeType)
+    );
     input.setSource(result);
     input.setConsumer(new FeedbackStream(result));
     const factory = new Factory();
@@ -808,22 +910,37 @@ for (const mode of ["begin", "consume", "end", "callback", "done-callback"] as c
     let ended = 0;
     let callbackTask: Promise<void> | undefined;
     let routed: unknown;
-    t.mock.method(handler, "endRequest", () => { ended += 1; if (mode === "end") throw failure; });
-    if (mode === "begin") t.mock.method(handler, "beginRequest", () => Promise.reject(failure));
-    t.mock.method(handler, "consumeMessage", async (context: MessageContext, stream: StreamContext<string, string, Error>, _state: undefined, _message: ConsumerMessage, completion: ResultContext<undefined, string, string, Error>) => {
-      if (mode === "consume") throw failure;
-      if (mode === "callback" || mode === "done-callback") {
-        completion.setResultCallback("order-1", () => {
-          if (mode === "done-callback") completion.done();
-          throw failure;
-        });
-        // Callback runs after consumeMessage returns; its existing error route
-        // must coexist with failure propagation to the transport lane.
-        callbackTask = new Promise<void>((resolve) => setTimeout(resolve, 1))
-          .then(() => stream.collect(context, "order-1"))
-          .catch((error: unknown) => { routed = error; });
-      } else completion.done();
+    t.mock.method(handler, "endRequest", () => {
+      ended += 1;
+      if (mode === "end") throw failure;
     });
+    if (mode === "begin") t.mock.method(handler, "beginRequest", () => Promise.reject(failure));
+    t.mock.method(
+      handler,
+      "consumeMessage",
+      async (
+        context: MessageContext,
+        stream: StreamContext<string, string, Error>,
+        _state: undefined,
+        _message: ConsumerMessage,
+        completion: ResultContext<undefined, string, string, Error>
+      ) => {
+        if (mode === "consume") throw failure;
+        if (mode === "callback" || mode === "done-callback") {
+          completion.setResultCallback("order-1", () => {
+            if (mode === "done-callback") completion.done();
+            throw failure;
+          });
+          // Callback runs after consumeMessage returns; its existing error route
+          // must coexist with failure propagation to the transport lane.
+          callbackTask = new Promise<void>((resolve) => setTimeout(resolve, 1))
+            .then(() => stream.collect(context, "order-1"))
+            .catch((error: unknown) => {
+              routed = error;
+            });
+        } else completion.done();
+      }
+    );
     makeKafkaEndpointConsumer(input, handler, factory);
     const source = environment.dataSourceById(10);
     assert.ok(source);
@@ -831,15 +948,28 @@ for (const mode of ["begin", "consume", "end", "callback", "done-callback"] as c
     await source.start(owner);
     try {
       const control = new Control();
-      await assert.rejects(factory.consumerInstance.feed({ topic: "order-processed", partition: 0,
-        offset: 7n, key: undefined, value: Buffer.from("order-1"), headers: new Map() }, control),
-        (error: unknown) => error === failure);
+      await assert.rejects(
+        factory.consumerInstance.feed(
+          {
+            topic: "order-processed",
+            partition: 0,
+            offset: 7n,
+            key: undefined,
+            value: Buffer.from("order-1"),
+            headers: new Map()
+          },
+          control
+        ),
+        (error: unknown) => error === failure
+      );
       await callbackTask;
       assert.equal(ended, mode === "begin" ? 0 : 1);
       assert.equal(control.commits, 0);
       assert.deepEqual(control.marked, []);
       if (mode === "callback" || mode === "done-callback") assert.equal(routed, failure);
-    } finally { await source.stop(owner); }
+    } finally {
+      await source.stop(owner);
+    }
   });
 }
 
@@ -847,7 +977,8 @@ await test("Kafka completed requests retire assignment and task cancellation joi
   const observation = observeCancellationListeners();
   t.after(observation.restore);
   const environment = makeTestEnvironment([inputConfig, resultConfig], {
-    dataConnectors: [connector], endpoints: [endpoint]
+    dataConnectors: [connector],
+    endpoints: [endpoint]
   });
   environment.serdeRegistry().registerStreamErrorType(inputConfig.id, errorSerdeType);
   const input = makeInputStream<string, string, Error>(inputConfig, environment);
@@ -862,10 +993,17 @@ await test("Kafka completed requests retire assignment and task cancellation joi
   await source.start(Context.background());
   const control = new Control();
   for (let i = 0; i < 1024; i++) {
-    await factory.consumerInstance.feed({
-      topic: "order-processed", partition: 0, offset: BigInt(i), key: undefined,
-      value: Buffer.from("order"), headers: new Map()
-    }, control);
+    await factory.consumerInstance.feed(
+      {
+        topic: "order-processed",
+        partition: 0,
+        offset: BigInt(i),
+        key: undefined,
+        value: Buffer.from("order"),
+        headers: new Map()
+      },
+      control
+    );
   }
   observation.assertBounded();
   assert.equal(control.marked.length, 1024);

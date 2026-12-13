@@ -1,3 +1,4 @@
+import { serializeConfigSnapshot } from "../../runtime/config/snapshot.js";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { Client, ScheduleAlreadyRunning, ScheduleOverlapPolicy } from "@temporalio/client";
@@ -483,7 +484,7 @@ function endpointOwner(connectorName, endpointName) {
 function endpointRequest(registration, config, envelope, runtimeConfig, metricsEnabled, tracingEnabled) {
     return {
         executionType: config.temporalExecutionType,
-        runtimeConfig,
+        runtimeConfig: serializeConfigSnapshot(runtimeConfig),
         telemetry: { noopMetrics: !metricsEnabled, noopTracing: !tracingEnabled },
         activityType: registration.activityType,
         activityStartToCloseTimeout: config.activityStartToCloseTimeout,

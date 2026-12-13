@@ -125,7 +125,7 @@ async function readYaml(path: string): Promise<MutableRecord> {
   }
   let value: unknown;
   try {
-    value = parse(text) as unknown;
+    value = normalizeYamlNumbers(parse(text, { intAsBigInt: true }) as unknown);
   } catch (error: unknown) {
     throw new Error(`cannot parse config file ${path}`, { cause: error });
   }
@@ -145,8 +145,12 @@ export async function loadRuntimeConfig<T extends CanonicalConfig>(
   return new RuntimeConfig(parsed);
 }
 
+export class ConfigApplyContractError extends Error {}
+
 export class RuntimeConfigStore<T extends CanonicalConfig> {
   #current: RuntimeConfig<T>;
+  #publishing = false;
+  readonly #participants = new Set<(config: RuntimeConfig<T>) => () => void>();
   readonly #validators = new Set<(config: RuntimeConfig<T>, current: RuntimeConfig<T>) => void>();
   readonly #listeners = new Set<(config: RuntimeConfig<T>) => void>();
 
@@ -156,6 +160,14 @@ export class RuntimeConfigStore<T extends CanonicalConfig> {
 
   public current(): RuntimeConfig<T> {
     return this.#current;
+  }
+
+  /** Internal two-phase participants prepare before the common publication barrier. */
+  public participate(prepare: (config: RuntimeConfig<T>) => () => void): () => void {
+    this.#participants.add(prepare);
+    return () => {
+      this.#participants.delete(prepare);
+    };
   }
 
   /** Registers a synchronous observer for successfully published snapshots. */
@@ -186,6 +198,7 @@ export class RuntimeConfigStore<T extends CanonicalConfig> {
       this.publish(candidate);
       onPublished(candidate);
     } catch (error: unknown) {
+      if (error instanceof ConfigApplyContractError) throw error;
       onRejected(error);
       return false;
     }
@@ -193,9 +206,37 @@ export class RuntimeConfigStore<T extends CanonicalConfig> {
   }
 
   public publish(config: RuntimeConfig<T>): void {
-    for (const validator of this.#validators) validator(config, this.#current);
-    this.#current = config;
-    for (const listener of this.#listeners) listener(config);
+    if (this.#publishing) throw new Error("recursive config publication is not allowed");
+    this.#publishing = true;
+    try {
+      const failures: unknown[] = [];
+      const commits: (() => void)[] = [];
+      for (const validator of [...this.#validators]) {
+        try {
+          validator(config, this.#current);
+        } catch (error) {
+          failures.push(error);
+        }
+      }
+      for (const prepare of [...this.#participants]) {
+        try {
+          commits.push(prepare(config));
+        } catch (error) {
+          failures.push(error);
+        }
+      }
+      if (failures.length)
+        throw new AggregateError(failures, "configuration verification rejected candidate");
+      this.#current = config;
+      try {
+        for (const commit of commits) commit();
+      } catch (cause) {
+        throw new ConfigApplyContractError("ApplyConfig violated its contract", { cause });
+      }
+      for (const listener of [...this.#listeners]) listener(config);
+    } finally {
+      this.#publishing = false;
+    }
   }
 }
 
@@ -302,6 +343,7 @@ export class RuntimeConfigLoader<T extends CanonicalConfig> implements Lifecycle
       this.#observed = after;
       this.#success.inc(context);
     } catch (error: unknown) {
+      if (error instanceof ConfigApplyContractError) throw error;
       this.#observed = before;
       this.#error.inc(context);
       this.#logger.error(context, "config reload error", asErrorField(error));
@@ -323,4 +365,17 @@ function snapshotsEqual(left: readonly Buffer[], right: readonly Buffer[]): bool
 
 function asErrorField(value: unknown): ReturnType<typeof err> {
   return err(value instanceof Error ? value : new Error(String(value)));
+}
+
+function normalizeYamlNumbers(value: unknown): unknown {
+  if (typeof value === "bigint") {
+    const number = Number(value);
+    return Number.isSafeInteger(number) ? number : value;
+  }
+  if (Array.isArray(value)) return value.map(normalizeYamlNumbers);
+  if (isRecord(value))
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, normalizeYamlNumbers(item)])
+    );
+  return value;
 }

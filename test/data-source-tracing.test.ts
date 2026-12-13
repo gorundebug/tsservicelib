@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -15,7 +16,7 @@ const endpoint = (tracingEnabled: boolean): EndpointConfig => ({
   id: 100,
   name: "input",
   idDataConnector: 10,
-  properties: {},
+  properties: new Properties(),
   tracingEnabled
 });
 
@@ -28,7 +29,7 @@ await test("DataSource endpoint tracing policy is read from each runtime config 
         name: "custom",
         type: 4,
         implementation: "custom",
-        properties: {}
+        properties: new Properties()
       }
     ],
     endpoints: [endpoint(false)]

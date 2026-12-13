@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import type { CanonicalConfig, InputStreamConfig } from "@gorundebug/tsservicelib/runtime/graph";
 import {
   DataConnectorType,
@@ -9,7 +10,7 @@ export function nativeScheduleConfig(): CanonicalConfig {
   const connector: TemporalDataConnectorConfig = {
     id: 10,
     name: "scheduler",
-    properties: {},
+    properties: new Properties(),
     type: DataConnectorType.Temporal,
     implementation: "node/temporal",
     address: "127.0.0.1:7233",
@@ -26,7 +27,7 @@ export function nativeScheduleConfig(): CanonicalConfig {
   const endpoint: TemporalEndpointConfig = {
     id: 100,
     name: "schedule",
-    properties: {},
+    properties: new Properties(),
     idDataConnector: 10,
     enabled: true,
     schedule: "* * * * *",
@@ -53,7 +54,7 @@ export function nativeScheduleConfig(): CanonicalConfig {
     idSources: [],
     xPos: 0,
     yPos: 0,
-    properties: { requestBudgetMs: 1000 },
+    properties: new Properties({ requestBudgetMs: 1000 }),
     idEndpoint: 100,
     valueType: "string"
   };
@@ -76,7 +77,7 @@ export function nativeScheduleConfig(): CanonicalConfig {
         livenessHandler: "/health/live",
         kubernetesWorkloadType: "Deployment",
         defaultCallSemantics: { taskPool: { poolName: "workflow-pool" } },
-        properties: {}
+        properties: new Properties()
       }
     ],
     streams: [
@@ -84,16 +85,18 @@ export function nativeScheduleConfig(): CanonicalConfig {
       { ...input, id: 2, name: "queued", type: "Map", idSource: 1 },
       { ...input, id: 3, name: "reply", type: "Map", idSource: 2 }
     ],
-    pools: [{ name: "workflow-pool", executorsCount: 2, queueCapacity: 8, properties: {} }],
+    pools: [
+      { name: "workflow-pool", executorsCount: 2, queueCapacity: 8, properties: new Properties() }
+    ],
     dataConnectors: [connector],
     endpoints: [endpoint],
     links: [
-      { from: 1, to: 2, properties: {} },
-      { from: 2, to: 3, properties: {} },
-      { from: 3, to: 1, properties: {} }
+      { from: 1, to: 2, properties: new Properties() },
+      { from: 2, to: 3, properties: new Properties() },
+      { from: 3, to: 1, properties: new Properties() }
     ],
     modules: [],
     types: [],
-    properties: {}
+    properties: new Properties()
   };
 }

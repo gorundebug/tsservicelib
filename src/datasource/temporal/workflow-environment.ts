@@ -17,6 +17,7 @@ import { noopMetrics } from "../../runtime/environment/metrics/noop.js";
 import { CountedCaller } from "../../runtime/counted-caller.js";
 import type {
   ConfigListener,
+  ConfigListenerIdentity,
   RuntimeBuildable,
   RuntimeEnvironment,
   RuntimeGraphLink
@@ -114,6 +115,10 @@ export class TemporalWorkflowEnvironment implements RuntimeEnvironment {
 
   public runtimeConfig(): RuntimeConfig {
     return this.#config;
+  }
+
+  public registerNodeConfigListener(listener: ConfigListener, _identity: ConfigListenerIdentity): void {
+    this.registerConfigListener(listener);
   }
 
   public registerConfigListener(_listener: ConfigListener): void {

@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -23,7 +24,7 @@ class NumberConsumer extends ServiceStream implements TypedStreamConsumer<number
 const sourceConfig: StreamConfig = {
   id: 1,
   name: "source",
-  properties: {},
+  properties: new Properties(),
   type: "Input",
   pipeline: "main",
   idService: 1,
@@ -37,7 +38,7 @@ await test("consumed stream binds exactly one consumer and forwards identity", a
   const consumerConfig: StreamConfig = {
     id: 2,
     name: "consumer",
-    properties: {},
+    properties: new Properties(),
     type: "Map",
     pipeline: "main",
     idService: 1,

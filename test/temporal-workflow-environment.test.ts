@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -76,17 +77,19 @@ await test("Workflow environment executes the ordinary graph through configured 
         livenessHandler: "/health/live",
         kubernetesWorkloadType: "Deployment",
         defaultCallSemantics: { taskPool: { poolName: "workflow-pool" } },
-        properties: {}
+        properties: new Properties()
       }
     ],
     streams: [sourceConfig, targetConfig],
     dataConnectors: [],
     endpoints: [],
-    pools: [{ name: "workflow-pool", executorsCount: 2, queueCapacity: 8, properties: {} }],
+    pools: [
+      { name: "workflow-pool", executorsCount: 2, queueCapacity: 8, properties: new Properties() }
+    ],
     links: [],
     modules: [],
     types: [],
-    properties: {}
+    properties: new Properties()
   };
   const metrics = new TestMetrics();
   const tracing = new TestTracing();
@@ -157,17 +160,24 @@ await test("Workflow PriorityTaskPool uses stable priority then FIFO order", asy
         defaultCallSemantics: {
           priorityTaskPool: { poolName: "workflow-priority", priority: 10 }
         },
-        properties: {}
+        properties: new Properties()
       }
     ],
     streams: [sourceConfig, targetConfig],
     dataConnectors: [],
     endpoints: [],
-    pools: [{ name: "workflow-priority", executorsCount: 1, queueCapacity: 8, properties: {} }],
+    pools: [
+      {
+        name: "workflow-priority",
+        executorsCount: 1,
+        queueCapacity: 8,
+        properties: new Properties()
+      }
+    ],
     links: [],
     modules: [],
     types: [],
-    properties: {}
+    properties: new Properties()
   };
   const environment = new TemporalWorkflowEnvironment(config, 1, makeDefaultSerdeRegistry(), {
     logger: noopLogger,
@@ -312,14 +322,18 @@ await test("Workflow TaskPool propagates failure and rejects canceled admission"
   const controller = new AbortController();
   controller.abort(new Error("expected workflow pool cancellation"));
   await canceledSource.emit(new MessageContext(controller.signal), 2);
-  await assert.rejects(canceledEnvironment.finish(lifecycleContext), /expected workflow pool cancellation/);
+  await assert.rejects(
+    canceledEnvironment.finish(lifecycleContext),
+    /expected workflow pool cancellation/
+  );
   assert.deepEqual(canceledTarget.values, []);
 });
 
 await test("Workflow completion propagates cancellation from already admitted pooled work", async () => {
   const config = workflowPoolConfig(1);
   const environment = new TemporalWorkflowEnvironment(config, 1, makeDefaultSerdeRegistry(), {
-    logger: noopLogger, metrics: noopMetrics
+    logger: noopLogger,
+    metrics: noopMetrics
   });
   const [sourceConfig, targetConfig] = config.streams;
   assert.ok(sourceConfig);
@@ -348,12 +362,16 @@ await test("Workflow completion propagates cancellation from already admitted po
     await entered.promise;
     cancellation.abort(failure);
     release.resolve(undefined);
-    await assert.rejects(environment.waitForCompletion(Promise.resolve(42)),
-      (error: unknown) => error === failure);
+    await assert.rejects(
+      environment.waitForCompletion(Promise.resolve(42)),
+      (error: unknown) => error === failure
+    );
   } finally {
     release.resolve(undefined);
-    await assert.rejects(environment.finish(lifecycleContext),
-      (error: unknown) => error === failure);
+    await assert.rejects(
+      environment.finish(lifecycleContext),
+      (error: unknown) => error === failure
+    );
   }
 });
 
@@ -379,17 +397,19 @@ function workflowPoolConfig(executorsCount: number): CanonicalConfig {
         livenessHandler: "/health/live",
         kubernetesWorkloadType: "Deployment",
         defaultCallSemantics: { taskPool: { poolName: "workflow-pool" } },
-        properties: {}
+        properties: new Properties()
       }
     ],
     streams: [sourceConfig, targetConfig],
     dataConnectors: [],
     endpoints: [],
-    pools: [{ name: "workflow-pool", executorsCount, queueCapacity: 8, properties: {} }],
+    pools: [
+      { name: "workflow-pool", executorsCount, queueCapacity: 8, properties: new Properties() }
+    ],
     links: [],
     modules: [],
     types: [],
-    properties: {}
+    properties: new Properties()
   };
 }
 
@@ -409,16 +429,16 @@ function stream<T extends StreamConfig["type"]>(
     idSources: [],
     xPos: id,
     yPos: 0,
-    properties: {}
+    properties: new Properties()
   };
 }
 
 await test("Workflow storage lifecycle preserves caller context and cancellation", async () => {
   const config = workflowPoolConfig(1);
-  const environment = new TemporalWorkflowEnvironment(
-    config, 1, makeDefaultSerdeRegistry(),
-    { logger: noopLogger, metrics: noopMetrics }
-  );
+  const environment = new TemporalWorkflowEnvironment(config, 1, makeDefaultSerdeRegistry(), {
+    logger: noopLogger,
+    metrics: noopMetrics
+  });
   const [sourceConfig, targetConfig] = config.streams;
   if (sourceConfig === undefined || targetConfig === undefined)
     throw new Error("workflow lifecycle fixture streams are missing");

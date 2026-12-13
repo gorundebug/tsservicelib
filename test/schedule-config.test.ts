@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -20,7 +21,7 @@ await test("Cron config guards preserve the generated typed contract", () => {
     name: "local cron",
     type: 5,
     implementation: "node/croner",
-    properties: {}
+    properties: new Properties()
   } satisfies CronDataConnectorConfig;
   const endpoint = {
     id: 2,
@@ -31,7 +32,7 @@ await test("Cron config guards preserve the generated typed contract", () => {
     timezone: "UTC",
     overlapPolicy: "Skip",
     missedRunPolicy: "FireOnce",
-    properties: {}
+    properties: new Properties()
   } satisfies CronEndpointConfig;
 
   assert.equal(requireCronDataConnectorConfig(connector), connector);
@@ -62,7 +63,7 @@ await test("Temporal config guards reject incomplete durable transport settings"
     tlsCertFile: "",
     tlsKeyFile: "",
     workerStopTimeout: 5_000,
-    properties: {}
+    properties: new Properties()
   } satisfies TemporalDataConnectorConfig;
   const endpoint = {
     id: 4,
@@ -82,7 +83,7 @@ await test("Temporal config guards reject incomplete durable transport settings"
     maximumAttempts: 3,
     maxConcurrentActivities: 2,
     maxConcurrentWorkflowTasks: 0,
-    properties: {}
+    properties: new Properties()
   } satisfies TemporalEndpointConfig;
 
   assert.equal(requireTemporalDataConnectorConfig(connector).namespace, "default");

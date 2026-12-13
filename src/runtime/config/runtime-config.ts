@@ -1,4 +1,8 @@
-import { requirePostgreSQLKyselyDataConnectorConfig, requireS3AWSDataConnectorConfig, requireQueryEndpointConfig } from "./query.js";
+import {
+  requirePostgreSQLKyselyDataConnectorConfig,
+  requireS3AWSDataConnectorConfig,
+  requireQueryEndpointConfig
+} from "./query.js";
 import {
   requirePulsarDataConnectorConfig,
   requirePulsarEndpointConfig,
@@ -58,7 +62,13 @@ function linkKey(from: number, to: number): string {
   return `${String(from)}:${String(to)}`;
 }
 
+let nextConfigGeneration = 0;
+
 export class RuntimeConfig<T extends CanonicalConfig = CanonicalConfig> {
+  readonly #generation: number;
+  public generation(): number {
+    return this.#generation;
+  }
   readonly #config: T;
   readonly #services: ReturnType<typeof indexIdentities<ServiceConfig>>;
   readonly #streams: ReturnType<typeof indexIdentities<StreamConfig>>;
@@ -80,6 +90,7 @@ export class RuntimeConfig<T extends CanonicalConfig = CanonicalConfig> {
     this.indexNamed("type", this.#config.types, this.#types);
     this.indexLinks(this.#config.links);
     this.validateReferences();
+    this.#generation = ++nextConfigGeneration;
   }
 
   public config(): T {
@@ -226,7 +237,10 @@ export class RuntimeConfig<T extends CanonicalConfig = CanonicalConfig> {
           );
         }
       }
-      if ((stream.type === "Input" || stream.type === "Sink" || stream.type === "Query") && "idEndpoint" in stream) {
+      if (
+        (stream.type === "Input" || stream.type === "Sink" || stream.type === "Query") &&
+        "idEndpoint" in stream
+      ) {
         const endpointId = stream.idEndpoint;
         if (typeof endpointId !== "number" || !this.#endpoints.byId.has(endpointId)) {
           throw new Error(
@@ -242,31 +256,34 @@ export class RuntimeConfig<T extends CanonicalConfig = CanonicalConfig> {
           `endpoint ${endpoint.name} references missing data connector id ${String(endpoint.idDataConnector)}`
         );
       }
-      if (connector.type === 13 || connector.type === 18) requireQueryEndpointConfig(endpoint, connector.type);
+      if (connector.type === 13 || connector.type === 18)
+        requireQueryEndpointConfig(endpoint, connector.type);
       const endpointType =
         "queryOperation" in endpoint
-          ? connector.type === 13 || connector.type === 18 ? connector.type : -1
+          ? connector.type === 13 || connector.type === 18
+            ? connector.type
+            : -1
           : "streamKey" in endpoint
-          ? 10
-          : "createQueue" in endpoint
-            ? 9
-            : "subject" in endpoint
-              ? connector.type === 7 || connector.type === 8
-                ? connector.type
-                : -1
-              : "httpMethodType" in endpoint
-                ? 1
-                : "grpcMethodType" in endpoint
-                  ? 2
-                  : "topic" in endpoint
-                    ? connector.type === 11
-                      ? 11
-                      : 3
-                    : "taskQueue" in endpoint
-                      ? 6
-                      : "schedule" in endpoint
-                        ? 5
-                        : 4;
+            ? 10
+            : "createQueue" in endpoint
+              ? 9
+              : "subject" in endpoint
+                ? connector.type === 7 || connector.type === 8
+                  ? connector.type
+                  : -1
+                : "httpMethodType" in endpoint
+                  ? 1
+                  : "grpcMethodType" in endpoint
+                    ? 2
+                    : "topic" in endpoint
+                      ? connector.type === 11
+                        ? 11
+                        : 3
+                      : "taskQueue" in endpoint
+                        ? 6
+                        : "schedule" in endpoint
+                          ? 5
+                          : 4;
       if (connector.type !== endpointType) {
         throw new Error(
           `endpoint ${endpoint.name} type does not match data connector ${connector.name}`
@@ -364,7 +381,12 @@ export class RuntimeConfig<T extends CanonicalConfig = CanonicalConfig> {
     if (id >= 0) return false;
     // ErrorStream has no separate config: its ID is the negated owner ID.
     const owner = this.#streams.byId.get(-id);
-    return owner?.type === "Input" || owner?.type === "Process" || owner?.type === "Sink" || owner?.type === "Query";
+    return (
+      owner?.type === "Input" ||
+      owner?.type === "Process" ||
+      owner?.type === "Sink" ||
+      owner?.type === "Query"
+    );
   }
 
   private validateCallSemantics(semantics: CallSemanticsGroup | undefined, owner: string): void {

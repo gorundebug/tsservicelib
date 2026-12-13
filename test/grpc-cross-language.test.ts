@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { join } from "node:path";
@@ -109,7 +110,7 @@ class InteropHandler implements EndpointHandler<HandlerState, Echo, Echo, Echo, 
 const connector: GrpcDataConnectorConfig = {
   id: 701,
   name: "cross-language",
-  properties: {},
+  properties: new Properties(),
   type: 2,
   implementation: "grpc/grpc-js",
   connectionsCount: 1
@@ -128,7 +129,7 @@ await test(
     const endpointConfigs: GrpcEndpointConfig[] = methods.map((method, index) => ({
       id: 710 + index,
       name: method.localName,
-      properties: {},
+      properties: new Properties(),
       idDataConnector: connector.id,
       grpcMethodType:
         method.methodKind === "unary"
@@ -143,7 +144,7 @@ await test(
     const streamConfigs: InputStreamConfig[] = endpointConfigs.map((endpoint, index) => ({
       id: 720 + index,
       name: endpoint.name,
-      properties: {},
+      properties: new Properties(),
       type: "Input",
       pipeline: "main",
       idService: 1,

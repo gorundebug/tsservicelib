@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -109,7 +110,7 @@ class StreamingHandler implements EndpointHandler<
 const connector: GrpcDataConnectorConfig = {
   id: 10,
   name: "streaming",
-  properties: {},
+  properties: new Properties(),
   type: 2,
   implementation: "grpc/grpc-js",
   connectionsCount: 1
@@ -172,7 +173,7 @@ await test("gRPC streaming sources preserve the canonical request lifecycle", as
     {
       id: 101,
       name: "client",
-      properties: {},
+      properties: new Properties(),
       idDataConnector: 10,
       grpcMethodType: "ClientStreaming",
       methodName: "Client"
@@ -180,7 +181,7 @@ await test("gRPC streaming sources preserve the canonical request lifecycle", as
     {
       id: 102,
       name: "server",
-      properties: {},
+      properties: new Properties(),
       idDataConnector: 10,
       grpcMethodType: "ServerStreaming",
       methodName: "Server"
@@ -188,7 +189,7 @@ await test("gRPC streaming sources preserve the canonical request lifecycle", as
     {
       id: 103,
       name: "bidi",
-      properties: {},
+      properties: new Properties(),
       idDataConnector: 10,
       grpcMethodType: "BidirectionalStreaming",
       methodName: "Bidi"
@@ -197,7 +198,7 @@ await test("gRPC streaming sources preserve the canonical request lifecycle", as
   const streamConfigs: InputStreamConfig[] = endpointConfigs.map((endpoint, index) => ({
     id: index + 1,
     name: endpoint.name,
-    properties: {},
+    properties: new Properties(),
     type: "Input",
     pipeline: "main",
     idService: 1,

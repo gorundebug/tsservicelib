@@ -11,3 +11,5 @@ export {
 } from "../../runtime/schedule.js";
 
 export { currentTemporalWorkflowMessageContext } from "./workflow-context-interceptor.js";
+
+export { deserializeConfigSnapshot } from "../../runtime/config/snapshot.js";

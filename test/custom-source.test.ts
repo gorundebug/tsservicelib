@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -29,7 +30,7 @@ import { makeTestEnvironment } from "./support/environment.js";
 const inputConfig: InputStreamConfig = {
   id: 1,
   name: "customInput",
-  properties: {},
+  properties: new Properties(),
   type: "Input",
   pipeline: "main",
   idService: 1,
@@ -43,7 +44,7 @@ const inputConfig: InputStreamConfig = {
 const resultConfig: StreamConfig = {
   id: 3,
   name: "result",
-  properties: {},
+  properties: new Properties(),
   type: "Map",
   pipeline: "main",
   idService: 1,
@@ -60,7 +61,7 @@ const feedbackConfig: StreamConfig = {
 const connector: DataConnectorConfig = {
   id: 10,
   name: "custom",
-  properties: {},
+  properties: new Properties(),
   type: 4,
   implementation: "custom"
 };
@@ -68,7 +69,7 @@ const endpoint: CustomEndpointConfig = {
   enabled: true,
   id: 100,
   name: "customInput",
-  properties: {},
+  properties: new Properties(),
   idDataConnector: 10
 };
 
@@ -281,8 +282,14 @@ await test("custom source processes correlated replies after a complete stop and
     }
   }
   assert.deepEqual(handler.events, [
-    "begin", "consume:first-run", "result:first-run", "end",
-    "begin", "consume:second-run", "result:second-run", "end"
+    "begin",
+    "consume:first-run",
+    "result:first-run",
+    "end",
+    "begin",
+    "consume:second-run",
+    "result:second-run",
+    "end"
   ]);
 });
 
@@ -296,7 +303,9 @@ await test("custom source drain timeout preserves the running producer until ret
   await harness.dataSource.start(owner);
   let retry: Promise<undefined> | undefined;
   try {
-    await assert.rejects(harness.dataSource.stop(owner.bounded(5)), { name: "RuntimeDrainTimeoutError" });
+    await assert.rejects(harness.dataSource.stop(owner.bounded(5)), {
+      name: "RuntimeDrainTimeoutError"
+    });
     await assert.rejects(harness.dataSource.start(owner), /already started/);
     let completed = false;
     retry = harness.dataSource.stop(owner).then(() => {

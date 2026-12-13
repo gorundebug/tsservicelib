@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -29,7 +30,7 @@ import { makeTestEnvironment } from "./support/environment.js";
 const sourceConfig: StreamConfig = {
   id: 1,
   name: "source",
-  properties: {},
+  properties: new Properties(),
   type: "Map",
   pipeline: "main",
   idService: 1,
@@ -41,7 +42,7 @@ const sourceConfig: StreamConfig = {
 const sinkConfig: SinkStreamConfig = {
   id: 2,
   name: "customSink",
-  properties: {},
+  properties: new Properties(),
   type: "Sink",
   pipeline: "main",
   idService: 1,
@@ -63,14 +64,14 @@ const connectorConfig: CustomDataConnectorConfig = {
   name: "custom",
   type: DataConnectorType.Custom,
   implementation: "custom",
-  properties: {}
+  properties: new Properties()
 };
 const endpointConfig: CustomEndpointConfig = {
   enabled: false,
   id: 100,
   name: "customSink",
   idDataConnector: 10,
-  properties: {}
+  properties: new Properties()
 };
 
 class RecordingStream<T> extends ServiceStream implements TypedStreamConsumer<T> {

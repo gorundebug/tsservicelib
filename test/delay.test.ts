@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { setTimeout as wait } from "node:timers/promises";
 import { test } from "node:test";
@@ -21,7 +22,7 @@ function streamConfig(id: number, name: string): StreamConfig {
   return {
     id,
     name,
-    properties: {},
+    properties: new Properties(),
     type: "Map",
     pipeline: "main",
     idService: 1,

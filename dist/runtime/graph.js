@@ -29,4 +29,5 @@ export * from "./store/join-storage.js";
 export * from "./store/storage.js";
 export * from "./stream.js";
 export * from "./task-registry.js";
+export { configListenerEnvironment } from "./environment/config-listener-environment.js";
 //# sourceMappingURL=graph.js.map

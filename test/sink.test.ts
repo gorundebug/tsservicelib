@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -21,7 +22,7 @@ function sourceConfig(id: number): StreamConfig {
   return {
     id,
     name: `source-${String(id)}`,
-    properties: {},
+    properties: new Properties(),
     type: "Map",
     pipeline: "main",
     idService: 1,
@@ -36,7 +37,7 @@ function sinkConfig(id: number, source: number): SinkStreamConfig {
   return {
     id,
     name: `sink-${String(id)}`,
-    properties: {},
+    properties: new Properties(),
     type: "Sink",
     pipeline: "main",
     idService: 1,
@@ -60,8 +61,10 @@ function resultConfig(id: number, source: number): StreamConfig {
 
 function environment(configs: readonly StreamConfig[]) {
   return makeTestEnvironment(configs, {
-    dataConnectors: [{ id: 10, name: "grpc", type: 4, properties: {}, implementation: "grpc" }],
-    endpoints: [{ id: 100, name: "remote", properties: {}, idDataConnector: 10 }]
+    dataConnectors: [
+      { id: 10, name: "grpc", type: 4, properties: new Properties(), implementation: "grpc" }
+    ],
+    endpoints: [{ id: 100, name: "remote", properties: new Properties(), idDataConnector: 10 }]
   });
 }
 

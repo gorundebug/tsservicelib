@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -48,7 +49,7 @@ for (const preCancelled of [false, true]) {
       id: 1,
       name: "input",
       type: "Input",
-      properties: {},
+      properties: new Properties(),
       pipeline: "main",
       idService: 1,
       idSource: 0,
@@ -62,14 +63,14 @@ for (const preCancelled of [false, true]) {
       id: 10,
       name: "grpc",
       type: 2,
-      properties: {},
+      properties: new Properties(),
       implementation: "grpc/grpc-js",
       connectionsCount: 1
     };
     const endpoint: GrpcEndpointConfig = {
       id: 100,
       name: "rpc",
-      properties: {},
+      properties: new Properties(),
       idDataConnector: 10,
       grpcMethodType: "NoStreaming",
       methodName: "Call"

@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -87,7 +88,7 @@ await test("sampled stream delivery records Go-compatible call and operator span
   const sourceConfig: StreamConfig = {
     id: 1,
     name: "Input",
-    properties: {},
+    properties: new Properties(),
     type: "Input",
     pipeline: "main",
     idService: 1,
@@ -137,7 +138,7 @@ await test("sampled stream links record their resolved pooled call semantics", a
   const stream = (id: number, name: string, idSource = 0): StreamConfig => ({
     id,
     name,
-    properties: {},
+    properties: new Properties(),
     type: idSource === 0 ? "Input" : "Map",
     pipeline: "main",
     idService: 1,
@@ -160,7 +161,7 @@ await test("sampled stream links record their resolved pooled call semantics", a
         id: 1,
         name: "test-service",
         color: "#000000",
-        properties: {},
+        properties: new Properties(),
         environment: "test",
         grpcHost: "127.0.0.1",
         grpcPort: 9201,
@@ -179,22 +180,27 @@ await test("sampled stream links record their resolved pooled call semantics", a
     dataConnectors: [],
     endpoints: [],
     pools: [
-      { name: "Tasks", executorsCount: 1, queueCapacity: 0, properties: {} },
-      { name: "Priorities", executorsCount: 1, queueCapacity: 0, properties: {} }
+      { name: "Tasks", executorsCount: 1, queueCapacity: 0, properties: new Properties() },
+      { name: "Priorities", executorsCount: 1, queueCapacity: 0, properties: new Properties() }
     ],
     links: [
-      { from: 1, to: 2, callSemantics: { taskPool: { poolName: "Tasks" } }, properties: {} },
+      {
+        from: 1,
+        to: 2,
+        callSemantics: { taskPool: { poolName: "Tasks" } },
+        properties: new Properties()
+      },
       {
         from: 3,
         to: 4,
         callSemantics: { priorityTaskPool: { poolName: "Priorities", priority: 0 } },
-        properties: {}
+        properties: new Properties()
       },
-      { from: 5, to: 6, callSemantics: { parallelCall: {} }, properties: {} }
+      { from: 5, to: 6, callSemantics: { parallelCall: {} }, properties: new Properties() }
     ],
     modules: [],
     types: [],
-    properties: {}
+    properties: new Properties()
   };
   const store = new RuntimeConfigStore(new RuntimeConfig(config));
   const taskPool = new TaskPool({ name: "Tasks", executorsCount: 1 });

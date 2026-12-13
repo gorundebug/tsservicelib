@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import { sleep } from "@temporalio/workflow";
 
 import { TemporalWorkflowEnvironment } from "@gorundebug/tsservicelib/datasource/temporal/workflow";
@@ -17,7 +18,7 @@ function requireCondition(condition: boolean, message: string): asserts conditio
 
 export async function substreamReplayWorkflow(count: number): Promise<number[]> {
   const common = {
-    properties: {},
+    properties: new Properties(),
     pipeline: "substream-replay",
     idService: 1,
     idSources: [],
@@ -57,7 +58,7 @@ export async function substreamReplayWorkflow(count: number): Promise<number[]> 
         readinessHandler: "/health/ready",
         livenessHandler: "/health/live",
         kubernetesWorkloadType: "Deployment",
-        properties: {}
+        properties: new Properties()
       }
     ],
     streams: [entryConfig, bodyConfig],
@@ -67,7 +68,7 @@ export async function substreamReplayWorkflow(count: number): Promise<number[]> 
     links: [],
     modules: [],
     types: [],
-    properties: {}
+    properties: new Properties()
   };
   const environment = new TemporalWorkflowEnvironment(config, 1, makeDefaultSerdeRegistry());
   const entry = makeSubStream<number, number>(entryConfig, environment);

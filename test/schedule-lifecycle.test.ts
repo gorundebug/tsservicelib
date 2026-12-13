@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { makeCronEndpointConsumer } from "@gorundebug/tsservicelib/datasource/cron";
@@ -28,7 +29,7 @@ import { makeTestEnvironment, makeTestSerde } from "./support/environment.js";
 const inputConfig: InputStreamConfig = {
   id: 1,
   name: "scheduled",
-  properties: { requestBudgetMs: 1000 },
+  properties: new Properties({ requestBudgetMs: 1000 }),
   type: "Input",
   pipeline: "schedule",
   idService: 1,
@@ -51,7 +52,7 @@ const resultConfig = { ...consumerConfig, id: 3, name: "result", idSource: 2 };
 const endpointConfig = {
   id: 100,
   name: "schedule",
-  properties: {},
+  properties: new Properties(),
   idDataConnector: 10,
   enabled: true,
   schedule: "* * * * *",
@@ -95,7 +96,7 @@ function fixture(temporal = false, queued = false, withResult = true) {
     ? {
         id: 10,
         name: "scheduler",
-        properties: {},
+        properties: new Properties(),
         type: DataConnectorType.Temporal,
         implementation: "node/temporal",
         address: "127.0.0.1:7233",
@@ -112,7 +113,7 @@ function fixture(temporal = false, queued = false, withResult = true) {
     : {
         id: 10,
         name: "scheduler",
-        properties: {},
+        properties: new Properties(),
         type: DataConnectorType.Cron,
         implementation: "node/croner"
       };
@@ -121,12 +122,14 @@ function fixture(temporal = false, queued = false, withResult = true) {
       ? {
           callerFactory: factory,
           taskPools: pools,
-          pools: [{ name: pool.name(), executorsCount: 1, queueCapacity: 0, properties: {} }],
+          pools: [
+            { name: pool.name(), executorsCount: 1, queueCapacity: 0, properties: new Properties() }
+          ],
           links: [
             {
               from: 1,
               to: 2,
-              properties: {},
+              properties: new Properties(),
               callSemantics: { taskPool: { poolName: pool.name() } }
             }
           ]
@@ -164,7 +167,7 @@ await test(
     let deliveries = 0;
     const check = (sc: StreamContext<string, string, Error>): void => {
       assert.equal(sc.stream, input);
-      assert.equal(sc.stream.config().properties["requestBudgetMs"], 1000);
+      assert.equal(sc.stream.config().properties.int("requestBudgetMs"), 1000);
       assert.equal(sc.logger, environment.log());
     };
     class Queued extends ServiceStream {

@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -24,7 +25,7 @@ function sourceConfig(id: number, name: string): StreamConfig {
   return {
     id,
     name,
-    properties: {},
+    properties: new Properties(),
     type: "Map",
     pipeline: "main",
     idService: 1,
@@ -42,7 +43,7 @@ function joinConfig(
   return {
     id: 3,
     name: "ordersWithInventory",
-    properties: {},
+    properties: new Properties(),
     type: "Join",
     pipeline: "main",
     idService: 1,

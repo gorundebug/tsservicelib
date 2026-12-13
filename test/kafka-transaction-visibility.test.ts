@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { randomUUID } from "node:crypto";
@@ -26,7 +27,9 @@ import { makeTestEnvironment } from "./support/environment.js";
 
 class Handler implements EndpointHandler<undefined, string, string, Error> {
   public readonly errors: Error[] = [];
-  public restoreCheckpoint(): ReadonlyMap<number, bigint> | null { return null; }
+  public restoreCheckpoint(): ReadonlyMap<number, bigint> | null {
+    return null;
+  }
   public concurrency(): number {
     return 2;
   }
@@ -97,7 +100,7 @@ await test(
     const inputConfig: InputStreamConfig = {
       id: 1,
       name: "input",
-      properties: {},
+      properties: new Properties(),
       type: "Input",
       pipeline: "main",
       idService: 1,
@@ -120,7 +123,7 @@ await test(
       name: "events",
       type: 3,
       implementation: "confluent/kafka-javascript",
-      properties: {},
+      properties: new Properties(),
       brokers,
       dialTimeout: 10_000,
       usePartitioner: false,
@@ -132,7 +135,7 @@ await test(
       id: 100,
       name: "events",
       idDataConnector: 10,
-      properties: {},
+      properties: new Properties(),
       enabled: true,
       createTopic: true,
       topic,

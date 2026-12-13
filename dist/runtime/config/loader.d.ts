@@ -37,10 +37,14 @@ export interface RuntimeConfigLoaderOptions<T extends CanonicalConfig> extends R
 export declare function deepMerge(base: Readonly<Record<string, unknown>>, overlay: Readonly<Record<string, unknown>>): MutableRecord;
 export declare function applyEnvironment(value: MutableRecord, patches: readonly EnvironmentPatch[], environment: Readonly<Record<string, string | undefined>>): void;
 export declare function loadRuntimeConfig<T extends CanonicalConfig>(options: ConfigLoadOptions<T>): Promise<RuntimeConfig<T>>;
+export declare class ConfigApplyContractError extends Error {
+}
 export declare class RuntimeConfigStore<T extends CanonicalConfig> {
     #private;
     constructor(initial: RuntimeConfig<T>);
     current(): RuntimeConfig<T>;
+    /** Internal two-phase participants prepare before the common publication barrier. */
+    participate(prepare: (config: RuntimeConfig<T>) => () => void): () => void;
     /** Registers a synchronous observer for successfully published snapshots. */
     subscribe(listener: (config: RuntimeConfig<T>) => void): () => void;
     /** Registers validation that must pass before a candidate becomes observable. */

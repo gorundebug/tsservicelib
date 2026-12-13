@@ -29,15 +29,39 @@ import {
   type TypedStream,
   type TypedStreamConsumer
 } from "../stream.js";
-import { err, noopLogger, type Logger } from "./log.js";
-import { noopMetrics, type Metrics } from "./metrics/index.js";
+import { err, str, int, noopLogger, type Logger } from "./log.js";
+import { noopMetrics, type Metrics, type Int64Counter, type Int64Gauge } from "./metrics/index.js";
 import type { Tracing } from "./tracing/index.js";
 import { stringAttribute, type Attribute, type Tracer } from "./tracing/index.js";
 
 import { errorFromUnknown } from "../errors.js";
 
-/** Synchronous observer of an accepted read-only configuration snapshot. */
-export type ConfigListener = (config: RuntimeConfig) => void;
+/** Mandatory two-phase target: docs/config-listener-contract.md.
+ * Verify is pure; apply repeats deterministic parsing and publishes node state.
+ * See registerConfigListener for the mandatory contract.
+ */
+export interface ConfigListener {
+  verifyConfig(config: RuntimeConfig): Error | undefined;
+  /** Synchronous application; no error return. See registerConfigListener. */
+  applyConfig(config: RuntimeConfig): void;
+}
+export interface ConfigListenerIdentity {
+  readonly kind: "service" | "stream" | "endpoint";
+  readonly id: number;
+  readonly name: string;
+  readonly initialGeneration: number;
+}
+interface ConfigListenerRegistration {
+  listener: ConfigListener;
+  identity: ConfigListenerIdentity;
+  index: number;
+  success: Int64Counter;
+  failure: Int64Counter;
+  verifyPanic: Int64Counter;
+  applyPanic: Int64Counter;
+  observed: Int64Gauge;
+  applied: Int64Gauge;
+}
 
 export interface RuntimeGraphLink {
   readonly from: number;
@@ -53,6 +77,26 @@ export type JoinStorageFactory = <K>(
 /** Business-facing environment: initial config comes from the maker. */
 export interface ServiceEnvironment {
   serdeRegistry(): SerdeRegistry;
+  /**
+   * Register a synchronous service-lifetime listener; no initial replay.
+   * VerifyConfig is pure: validate without active-state mutation, external resource
+   * creation or retained preparation. All listeners verify before any apply;
+   * any verification error/panic rejects the candidate without application.
+   * ApplyConfig receives the same immutable candidate and may repeat deterministic
+   * parsing. It has no error return and must not fail. The developer owns atomic
+   * publication within the node and resource lifetimes. No cleanup/rollback hooks
+   * or request-wide generation consistency are provided. Never silently ignore an
+   * unexpected apply failure; it is a programming contract violation.
+   * Example (parseSettings is pure; settings is an immutable reference):
+   * env.registerConfigListener({
+   *   verifyConfig(cfg) {
+   *     try { parseSettings(cfg); return undefined; }
+   *     catch (e) { return e instanceof Error ? e : new Error(String(e)); }
+   *   },
+   *   applyConfig(cfg) { settings = parseSettings(cfg); } // unexpected errors propagate
+   * });
+   * See docs/config-listener-contract.md.
+   */
   registerConfigListener(listener: ConfigListener): void;
   log(): Logger;
   metrics(): Metrics;
@@ -62,7 +106,8 @@ export interface ServiceEnvironment {
 export interface RuntimeEnvironment extends ServiceEnvironment {
   /** Optional deterministic wait adapter; does not wait for graph quiescence. */
   waitSubStreamResult?(result: Promise<void>): Promise<void>;
-  registerConfigListener(listener: ConfigListener): void;
+  /** SDK-only maker registration. Business code uses registerConfigListener(listener). */
+  registerNodeConfigListener(listener: ConfigListener, identity: ConfigListenerIdentity): void;
   runtimeConfig(): RuntimeConfig;
   serviceConfig(): ServiceConfig;
   registerStream(stream: RuntimeStream): void;
@@ -105,7 +150,10 @@ export interface RuntimeEnvironment extends ServiceEnvironment {
   taskPool(name: string): TaskPoolLike | undefined;
   priorityTaskPool(name: string): PriorityTaskPoolLike | undefined;
   makeCaller<T>(source: RuntimeStream, consumer: TypedStreamConsumer<T>): Caller<T>;
-  makeLinkRecorder(source: RuntimeStream, consumer: RuntimeStream): (context: MessageContext) => void;
+  makeLinkRecorder(
+    source: RuntimeStream,
+    consumer: RuntimeStream
+  ): (context: MessageContext) => void;
   delay(context: MessageContext, delayMs: number, execute: () => void | Promise<void>): void;
 }
 
@@ -123,11 +171,17 @@ export class ServiceRuntimeEnvironment<
   T extends CanonicalConfig = CanonicalConfig
 > implements RuntimeEnvironment {
   readonly #config: RuntimeConfigStore<T>;
-  readonly #configListeners: ConfigListener[] = [];
+  readonly #configListeners: ConfigListenerRegistration[] = [];
   #unsubscribeConfigListeners: (() => void) | undefined;
   #configListenersClosed = false;
   #configListenerContext: Context | undefined;
-  readonly #pendingConfigListenerErrors: Error[] = [];
+  readonly #pendingConfigListenerErrors: {
+    failure: Error;
+    identity: ConfigListenerIdentity;
+    index: number;
+    generation: number;
+    phase: string;
+  }[] = [];
   readonly #serviceId: number;
   readonly #callerFactory: CallerFactory;
   readonly #streams = new Map<number, RuntimeStream>();
@@ -187,27 +241,114 @@ export class ServiceRuntimeEnvironment<
     }
   }
 
-  /** Observe future snapshots; no initial replay or manual unsubscribe. */
   public registerConfigListener(listener: ConfigListener): void {
-    if (this.#configListenersClosed) throw new Error("config listener registered after service stop");
-    if (typeof listener !== "function") {
-      throw new TypeError("config listener must be a synchronous function");
-    }
-    if (this.#unsubscribeConfigListeners === undefined) {
-      this.#unsubscribeConfigListeners = this.#config.subscribe((next) => this.notifyConfigListeners(next));
-    }
-    this.#configListeners.push(listener);
+    const service = this.serviceConfig();
+    this.registerNodeConfigListener(listener, {
+      kind: "service", id: service.id, name: service.name,
+      initialGeneration: this.#config.current().generation()
+    });
   }
 
-  /** @internal Uses the actual owner context supplied at service startup. */
+  public registerNodeConfigListener(listener: ConfigListener, identity: ConfigListenerIdentity): void {
+    if (this.#configListenersClosed)
+      throw new Error("config listener registered after service stop");
+    if (typeof listener.verifyConfig !== "function" || typeof listener.applyConfig !== "function")
+      throw new TypeError("two-phase config listener required");
+    if (this.#unsubscribeConfigListeners === undefined) {
+      this.#unsubscribeConfigListeners = this.#config.participate((next) =>
+        this.prepareConfigListeners(next)
+      );
+    }
+    for (const callback of [listener.verifyConfig, listener.applyConfig]) {
+      if (callback.constructor.name === "AsyncFunction")
+        throw new TypeError("config listener must be synchronous");
+    }
+    const service = this.serviceConfig();
+    const owner = identity;
+    const index = this.#configListeners.filter(
+      (entry) => entry.identity.kind === owner.kind && entry.identity.id === owner.id
+    ).length;
+    const scope = this.#metrics.scope("service", {
+      service: service.name,
+      node_kind: owner.kind,
+      node: owner.name,
+      node_id: String(owner.id),
+      listener: String(index)
+    });
+    const counter = (phase: string, event: string) =>
+      scope.counter("config_listener_updates_total", "Configuration listener update outcomes", {
+        phase,
+        event
+      });
+    const observed = scope.gauge(
+      "config_listener_observed_generation",
+      "Latest generation delivered for verification",
+      {}
+    );
+    const applied = scope.gauge(
+      "config_listener_applied_generation",
+      "Last successfully applied generation",
+      {}
+    );
+    observed.set(owner.initialGeneration);
+    applied.set(owner.initialGeneration);
+    this.#configListeners.push({
+      listener,
+      identity: owner,
+      index,
+      observed,
+      applied,
+      success: counter("apply", "success"),
+      failure: counter("verify", "error"),
+      verifyPanic: counter("verify", "panic"),
+      applyPanic: counter("apply", "panic")
+    });
+  }
+
+  readonly #pendingListenerCounters = new Map<Int64Counter, number>();
+  private countListener(counter: Int64Counter): void {
+    if (this.#configListenerContext !== undefined) counter.inc(this.#configListenerContext);
+    else
+      this.#pendingListenerCounters.set(
+        counter,
+        (this.#pendingListenerCounters.get(counter) ?? 0) + 1
+      );
+  }
+
   public setConfigListenerContext(context: Context): void {
     this.#configListenerContext = context;
-    for (const failure of this.#pendingConfigListenerErrors.splice(0)) {
-      this.#logger.error(context, "config listener failed", err(failure));
-    }
+    for (const [counter, count] of this.#pendingListenerCounters) counter.add(context, count);
+    this.#pendingListenerCounters.clear();
+    for (const failure of this.#pendingConfigListenerErrors.splice(0))
+      this.reportConfigFailure(failure);
   }
 
-  /** @internal Stop notifications before releasing business handlers. */
+  private reportConfigFailure(failure: {
+    failure: Error;
+    identity: ConfigListenerIdentity;
+    index: number;
+    generation: number;
+    phase: string;
+  }): void {
+    if (this.#configListenerContext === undefined) {
+      this.#pendingConfigListenerErrors.push(failure);
+      return;
+    }
+    this.#logger.error(
+      this.#configListenerContext,
+      failure.phase === "apply"
+        ? "ApplyConfig violated its infallible contract"
+        : "configuration verification rejected candidate",
+      err(failure.failure),
+      str("node_kind", failure.identity.kind),
+      str("node", failure.identity.name),
+      int("node_id", failure.identity.id),
+      int("listener", failure.index),
+      int("generation", failure.generation),
+      str("phase", failure.phase)
+    );
+  }
+
   public closeConfigListeners(): void {
     this.#configListenersClosed = true;
     this.#unsubscribeConfigListeners?.();
@@ -215,17 +356,59 @@ export class ServiceRuntimeEnvironment<
     this.#pendingConfigListenerErrors.length = 0;
   }
 
-  private notifyConfigListeners(config: RuntimeConfig): void {
-    if (this.#configListenersClosed) return;
-    for (const listener of [...this.#configListeners]) {
-      try { listener(config); }
-      catch (error: unknown) {
-        const failure = errorFromUnknown(error);
-        if (this.#configListenerContext !== undefined) {
-          this.#logger.error(this.#configListenerContext, "config listener failed", err(failure));
-        } else { this.#pendingConfigListenerErrors.push(failure); }
+  private prepareConfigListeners(config: RuntimeConfig): () => void {
+    const listeners = this.#configListenersClosed ? [] : [...this.#configListeners];
+    const failures: Error[] = [];
+    for (const entry of listeners) {
+      entry.observed.set(config.generation());
+      let failure: Error | undefined;
+      let panic = false;
+      try {
+        failure = entry.listener.verifyConfig(config);
+        if (failure !== undefined && !(failure instanceof Error))
+          throw new TypeError("verifyConfig must synchronously return Error or undefined");
+      } catch (error: unknown) {
+        failure = errorFromUnknown(error);
+        panic = true;
+      }
+      if (failure !== undefined) {
+        this.countListener(panic ? entry.verifyPanic : entry.failure);
+        failures.push(failure);
+        this.reportConfigFailure({
+          failure,
+          identity: entry.identity,
+          index: entry.index,
+          generation: config.generation(),
+          phase: "verify"
+        });
       }
     }
+    if (failures.length)
+      throw new AggregateError(failures, "configuration verification rejected candidate");
+    return () => {
+      for (const entry of listeners) {
+        try {
+          const result: unknown = entry.listener.applyConfig(config);
+          if (result !== undefined)
+            throw new TypeError("applyConfig must synchronously return void");
+        } catch (error: unknown) {
+          const failure = errorFromUnknown(error);
+          this.countListener(entry.applyPanic);
+          this.reportConfigFailure({
+            failure,
+            identity: entry.identity,
+            index: entry.index,
+            generation: config.generation(),
+            phase: "apply"
+          });
+          throw failure;
+        }
+      }
+      for (const entry of listeners) {
+        entry.applied.set(config.generation());
+        this.countListener(entry.success);
+      }
+    };
   }
 
   public runtimeConfig(): RuntimeConfig<T> {
@@ -434,7 +617,10 @@ export class ServiceRuntimeEnvironment<
     );
   }
 
-  public makeLinkRecorder(source: RuntimeStream, consumer: RuntimeStream): (context: MessageContext) => void {
+  public makeLinkRecorder(
+    source: RuntimeStream,
+    consumer: RuntimeStream
+  ): (context: MessageContext) => void {
     const key = graphLinkKey(source.id, consumer.id);
     const grouping = this.runtimeConfig().streamById(consumer.id);
     const statistics: LinkCallStatistics = { count: 0 };

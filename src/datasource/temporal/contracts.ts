@@ -1,3 +1,4 @@
+import type { ConfigSnapshotWire } from "../../runtime/config/snapshot.js";
 export const ENDPOINT_WORKFLOW_TYPE = "servicelib.temporal-endpoint.v1";
 
 export function temporalIdentityName(value: string): string {
@@ -80,7 +81,7 @@ export interface EndpointWireResult {
 export interface EndpointWorkflowRequest {
   readonly activityScheduleToStartTimeout?: number;
   readonly executionType: TemporalExecutionType;
-  readonly runtimeConfig: CanonicalConfig;
+  readonly runtimeConfig: ConfigSnapshotWire;
   readonly telemetry?: {
     readonly noopMetrics: boolean;
     readonly noopTracing: boolean;

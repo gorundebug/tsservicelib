@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { createServer } from "node:net";
 import { test } from "node:test";
@@ -77,7 +78,7 @@ async function fixture(): Promise<{
   const connectors: GrpcDataConnectorConfig[] = [10, 20].map((id) => ({
     id,
     name: `connector${String(id)}`,
-    properties: {},
+    properties: new Properties(),
     type: 2,
     implementation: "grpc/grpc-js",
     connectionsCount: 1

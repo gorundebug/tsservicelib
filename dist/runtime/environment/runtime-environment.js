@@ -4,7 +4,7 @@ import { DelayPool } from "../pool/index.js";
 import { ServiceHTTPServer } from "../service-http-server.js";
 import { makeDefaultSerdeRegistry } from "../serde/index.js";
 import { FunctionCaller } from "../stream.js";
-import { err, noopLogger } from "./log.js";
+import { err, str, int, noopLogger } from "./log.js";
 import { noopMetrics } from "./metrics/index.js";
 import { stringAttribute } from "./tracing/index.js";
 import { errorFromUnknown } from "../errors.js";
@@ -65,49 +65,140 @@ export class ServiceRuntimeEnvironment {
             });
         }
     }
-    /** Observe future snapshots; no initial replay or manual unsubscribe. */
     registerConfigListener(listener) {
+        const service = this.serviceConfig();
+        this.registerNodeConfigListener(listener, {
+            kind: "service", id: service.id, name: service.name,
+            initialGeneration: this.#config.current().generation()
+        });
+    }
+    registerNodeConfigListener(listener, identity) {
         if (this.#configListenersClosed)
             throw new Error("config listener registered after service stop");
-        if (typeof listener !== "function") {
-            throw new TypeError("config listener must be a synchronous function");
-        }
+        if (typeof listener.verifyConfig !== "function" || typeof listener.applyConfig !== "function")
+            throw new TypeError("two-phase config listener required");
         if (this.#unsubscribeConfigListeners === undefined) {
-            this.#unsubscribeConfigListeners = this.#config.subscribe((next) => this.notifyConfigListeners(next));
+            this.#unsubscribeConfigListeners = this.#config.participate((next) => this.prepareConfigListeners(next));
         }
-        this.#configListeners.push(listener);
+        for (const callback of [listener.verifyConfig, listener.applyConfig]) {
+            if (callback.constructor.name === "AsyncFunction")
+                throw new TypeError("config listener must be synchronous");
+        }
+        const service = this.serviceConfig();
+        const owner = identity;
+        const index = this.#configListeners.filter((entry) => entry.identity.kind === owner.kind && entry.identity.id === owner.id).length;
+        const scope = this.#metrics.scope("service", {
+            service: service.name,
+            node_kind: owner.kind,
+            node: owner.name,
+            node_id: String(owner.id),
+            listener: String(index)
+        });
+        const counter = (phase, event) => scope.counter("config_listener_updates_total", "Configuration listener update outcomes", {
+            phase,
+            event
+        });
+        const observed = scope.gauge("config_listener_observed_generation", "Latest generation delivered for verification", {});
+        const applied = scope.gauge("config_listener_applied_generation", "Last successfully applied generation", {});
+        observed.set(owner.initialGeneration);
+        applied.set(owner.initialGeneration);
+        this.#configListeners.push({
+            listener,
+            identity: owner,
+            index,
+            observed,
+            applied,
+            success: counter("apply", "success"),
+            failure: counter("verify", "error"),
+            verifyPanic: counter("verify", "panic"),
+            applyPanic: counter("apply", "panic")
+        });
     }
-    /** @internal Uses the actual owner context supplied at service startup. */
+    #pendingListenerCounters = new Map();
+    countListener(counter) {
+        if (this.#configListenerContext !== undefined)
+            counter.inc(this.#configListenerContext);
+        else
+            this.#pendingListenerCounters.set(counter, (this.#pendingListenerCounters.get(counter) ?? 0) + 1);
+    }
     setConfigListenerContext(context) {
         this.#configListenerContext = context;
-        for (const failure of this.#pendingConfigListenerErrors.splice(0)) {
-            this.#logger.error(context, "config listener failed", err(failure));
-        }
+        for (const [counter, count] of this.#pendingListenerCounters)
+            counter.add(context, count);
+        this.#pendingListenerCounters.clear();
+        for (const failure of this.#pendingConfigListenerErrors.splice(0))
+            this.reportConfigFailure(failure);
     }
-    /** @internal Stop notifications before releasing business handlers. */
+    reportConfigFailure(failure) {
+        if (this.#configListenerContext === undefined) {
+            this.#pendingConfigListenerErrors.push(failure);
+            return;
+        }
+        this.#logger.error(this.#configListenerContext, failure.phase === "apply"
+            ? "ApplyConfig violated its infallible contract"
+            : "configuration verification rejected candidate", err(failure.failure), str("node_kind", failure.identity.kind), str("node", failure.identity.name), int("node_id", failure.identity.id), int("listener", failure.index), int("generation", failure.generation), str("phase", failure.phase));
+    }
     closeConfigListeners() {
         this.#configListenersClosed = true;
         this.#unsubscribeConfigListeners?.();
         this.#configListeners.length = 0;
         this.#pendingConfigListenerErrors.length = 0;
     }
-    notifyConfigListeners(config) {
-        if (this.#configListenersClosed)
-            return;
-        for (const listener of [...this.#configListeners]) {
+    prepareConfigListeners(config) {
+        const listeners = this.#configListenersClosed ? [] : [...this.#configListeners];
+        const failures = [];
+        for (const entry of listeners) {
+            entry.observed.set(config.generation());
+            let failure;
+            let panic = false;
             try {
-                listener(config);
+                failure = entry.listener.verifyConfig(config);
+                if (failure !== undefined && !(failure instanceof Error))
+                    throw new TypeError("verifyConfig must synchronously return Error or undefined");
             }
             catch (error) {
-                const failure = errorFromUnknown(error);
-                if (this.#configListenerContext !== undefined) {
-                    this.#logger.error(this.#configListenerContext, "config listener failed", err(failure));
-                }
-                else {
-                    this.#pendingConfigListenerErrors.push(failure);
-                }
+                failure = errorFromUnknown(error);
+                panic = true;
+            }
+            if (failure !== undefined) {
+                this.countListener(panic ? entry.verifyPanic : entry.failure);
+                failures.push(failure);
+                this.reportConfigFailure({
+                    failure,
+                    identity: entry.identity,
+                    index: entry.index,
+                    generation: config.generation(),
+                    phase: "verify"
+                });
             }
         }
+        if (failures.length)
+            throw new AggregateError(failures, "configuration verification rejected candidate");
+        return () => {
+            for (const entry of listeners) {
+                try {
+                    const result = entry.listener.applyConfig(config);
+                    if (result !== undefined)
+                        throw new TypeError("applyConfig must synchronously return void");
+                }
+                catch (error) {
+                    const failure = errorFromUnknown(error);
+                    this.countListener(entry.applyPanic);
+                    this.reportConfigFailure({
+                        failure,
+                        identity: entry.identity,
+                        index: entry.index,
+                        generation: config.generation(),
+                        phase: "apply"
+                    });
+                    throw failure;
+                }
+            }
+            for (const entry of listeners) {
+                entry.applied.set(config.generation());
+                this.countListener(entry.success);
+            }
+        };
     }
     runtimeConfig() {
         return this.#config.current();

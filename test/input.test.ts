@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -19,7 +20,7 @@ import { makeTestEnvironment, registerTestSerdeType } from "./support/environmen
 const inputConfig: InputStreamConfig = {
   id: 1,
   name: "processOrder",
-  properties: {},
+  properties: new Properties(),
   type: "Input",
   pipeline: "main",
   idService: 1,
@@ -35,7 +36,7 @@ function streamConfig(id: number, name: string, idSource: number): StreamConfig 
   return {
     id,
     name,
-    properties: {},
+    properties: new Properties(),
     type: "Map",
     pipeline: "main",
     idService: 1,
@@ -48,8 +49,12 @@ function streamConfig(id: number, name: string, idSource: number): StreamConfig 
 
 function environment(configs: readonly StreamConfig[]) {
   return makeTestEnvironment(configs, {
-    dataConnectors: [{ id: 10, name: "http", type: 4, properties: {}, implementation: "http" }],
-    endpoints: [{ id: 100, name: "processOrder", properties: {}, idDataConnector: 10 }]
+    dataConnectors: [
+      { id: 10, name: "http", type: 4, properties: new Properties(), implementation: "http" }
+    ],
+    endpoints: [
+      { id: 100, name: "processOrder", properties: new Properties(), idDataConnector: 10 }
+    ]
   });
 }
 

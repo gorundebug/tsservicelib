@@ -1,3 +1,5 @@
+import { configListenerEnvironment } from "@gorundebug/tsservicelib/runtime";
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -37,7 +39,7 @@ function config(revision: number): CanonicalConfig {
         readinessHandler: "/health/ready",
         livenessHandler: "/health/live",
         kubernetesWorkloadType: "Deployment",
-        properties: {}
+        properties: new Properties()
       }
     ],
     streams: [],
@@ -47,58 +49,69 @@ function config(revision: number): CanonicalConfig {
     links: [],
     modules: [],
     types: [],
-    properties: { revision }
+    properties: new Properties({ revision })
   };
 }
 
-await test("service config listeners observe accepted snapshots until stop", () => {
-  const initial = new RuntimeConfig(config(0));
-  const next = new RuntimeConfig(config(1));
-  const rejected = new RuntimeConfig(config(2));
-  const store = new RuntimeConfigStore(initial);
+for (const throws of [false, true])
+  await test(`verification barrier and recovery (throws=${throws})`, () => {
+    const initial = new RuntimeConfig(config(0)),
+      next = new RuntimeConfig(config(1));
+    const store = new RuntimeConfigStore(initial),
+      environment = new ServiceRuntimeEnvironment(store, 1);
+    environment.setConfigListenerContext(Context.background());
+    const calls: string[] = [];
+    let reject = true;
+    for (const name of ["first", "last"])
+      environment.registerConfigListener({
+        verifyConfig(snapshot) {
+          assert.equal(snapshot, next);
+          assert.equal(store.current(), initial);
+          calls.push("verify:" + name);
+          if (reject && name === "first") {
+            if (throws) throw new Error("bad");
+            return new Error("bad");
+          }
+          return undefined;
+        },
+        applyConfig(snapshot) {
+          assert.equal(snapshot, next);
+          assert.equal(store.current(), next);
+          calls.push("apply:" + name);
+        }
+      });
+    assert.deepEqual(calls, []);
+    assert.throws(() => store.publish(next), /verification rejected/);
+    assert.equal(store.current(), initial);
+    assert.deepEqual(calls, ["verify:first", "verify:last"]);
+    calls.length = 0;
+    reject = false;
+    store.publish(next);
+    assert.deepEqual(calls, ["verify:first", "verify:last", "apply:first", "apply:last"]);
+    environment.closeConfigListeners();
+    assert.throws(
+      () =>
+        environment.registerConfigListener({
+          verifyConfig: () => undefined,
+          applyConfig: () => {}
+        }),
+      /after service stop/
+    );
+  });
+await test("apply exception propagates through reload", async () => {
+  const store = new RuntimeConfigStore(new RuntimeConfig(config(0)));
   const environment = new ServiceRuntimeEnvironment(store, 1);
   environment.setConfigListenerContext(Context.background());
-  const calls: string[] = [];
-  environment.registerConfigListener((snapshot) => {
-    assert.equal(snapshot, next);
-    assert.equal(environment.runtimeConfig(), snapshot);
-    calls.push("first");
-    environment.registerConfigListener(() => { calls.push("late"); });
+  environment.registerConfigListener({
+    verifyConfig: () => undefined,
+    applyConfig: () => {
+      throw new Error("impossible");
+    }
   });
-  environment.registerConfigListener(() => { throw new Error("observer failure"); });
-  environment.registerConfigListener(() => { calls.push("last"); });
-  assert.deepEqual(calls, []);
-  assert.equal(environment.runtimeConfig(), initial);
-  store.validate((candidate) => {
-    if (candidate === rejected) throw new Error("invalid candidate");
-  });
-  assert.throws(() => store.publish(rejected), /invalid candidate/);
-  assert.equal(environment.runtimeConfig(), initial);
-  assert.deepEqual(calls, []);
-  store.publish(next);
-  assert.deepEqual(calls, ["first", "last"]);
-  calls.length = 0;
-  store.publish(next);
-  assert.deepEqual(calls, ["first", "last", "late"]);
-  environment.closeConfigListeners();
-  calls.length = 0;
-  store.publish(initial);
-  assert.deepEqual(calls, []);
-  assert.throws(() => environment.registerConfigListener(() => undefined), /after service stop/);
-});
-
-await test("observer failures before startup do not reject an accepted config", async () => {
-  const store = new RuntimeConfigStore(new RuntimeConfig(config(0)));
-  const log = new TestLog();
-  const environment = new ServiceRuntimeEnvironment(store, 1, undefined, undefined, undefined, log.defaultLogger());
-  const next = new RuntimeConfig(config(1));
-  environment.registerConfigListener(() => { throw new Error("observer failure"); });
-  assert.equal(await store.reload(async () => next), true);
-  assert.equal(environment.runtimeConfig(), next);
-  assert.equal(log.entriesAtLevel("error").length, 0);
-  environment.setConfigListenerContext(Context.background());
-  assert.equal(log.entriesAtLevel("error").length, 1);
-  environment.closeConfigListeners();
+  await assert.rejects(
+    store.reload(async () => new RuntimeConfig(config(1))),
+    /ApplyConfig violated/
+  );
 });
 
 // Node's test runner executes files concurrently; transport and event-loop
@@ -150,15 +163,13 @@ await test("config loader applies Docker overrides after user values and before 
       schema: {
         parse: (value: unknown) => ({
           ...config(0),
-          properties: (value as { properties: Record<string, unknown> }).properties
+          properties: new Properties((value as { properties: Record<string, unknown> }).properties)
         })
       }
     });
 
-    assert.deepEqual(loaded.config().properties, {
-      timeout: 6000,
-      address: "inventoryservice"
-    });
+    assert.equal(loaded.config().properties.int("timeout"), 6000);
+    assert.equal(loaded.config().properties.string("address"), "inventoryservice");
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -190,10 +201,10 @@ await test("config loader publishes stable snapshots and retains the last valid 
 
   try {
     await loader.start(Context.background());
-    assert.equal(store.current().config().properties["revision"], 1);
+    assert.equal(store.current().config().properties.int("revision"), 1);
 
     await writeFile(valuesPath, "2\n");
-    await waitUntil(() => store.current().config().properties["revision"] === 2);
+    await waitUntil(() => store.current().config().properties.int("revision") === 2);
     assert.equal(
       metrics.counterValue("service_config_reloads_total", {
         service: "Order Service",
@@ -203,7 +214,7 @@ await test("config loader publishes stable snapshots and retains the last valid 
     );
 
     await writeFile(runtimeOverridesPath, "10\n");
-    await waitUntil(() => store.current().config().properties["revision"] === 12);
+    await waitUntil(() => store.current().config().properties.int("revision") === 12);
     assert.equal(
       metrics.counterValue("service_config_reloads_total", {
         service: "Order Service",
@@ -220,11 +231,11 @@ await test("config loader publishes stable snapshots and retains the last valid 
           event: "error"
         }) === 1
     );
-    assert.equal(store.current().config().properties["revision"], 12);
+    assert.equal(store.current().config().properties.int("revision"), 12);
     assert.equal(logs.entriesAtLevel("error").length, 1);
 
     await writeFile(valuesPath, "3\n");
-    await waitUntil(() => store.current().config().properties["revision"] === 13);
+    await waitUntil(() => store.current().config().properties.int("revision") === 13);
     assert.equal(
       metrics.counterValue("service_config_reloads_total", {
         service: "Order Service",
@@ -236,7 +247,7 @@ await test("config loader publishes stable snapshots and retains the last valid 
     await loader.stop(Context.background());
     await writeFile(valuesPath, "4\n");
     await new Promise((resolve) => setTimeout(resolve, 20));
-    assert.equal(store.current().config().properties["revision"], 13);
+    assert.equal(store.current().config().properties.int("revision"), 13);
     await loader.stop(Context.background());
   } finally {
     await loader.stop(Context.background());
@@ -245,6 +256,66 @@ await test("config loader publishes stable snapshots and retains the last valid 
 });
 
 // Compile-time boundary: business makers cannot read service/runtime configs.
-type BusinessEnvironment = import("../src/runtime/environment/runtime-environment.js").ServiceEnvironment;
-const hiddenConfiguration: Extract<keyof BusinessEnvironment, "serviceConfig" | "runtimeConfig"> extends never ? true : false = true;
+type BusinessEnvironment =
+  import("../src/runtime/environment/runtime-environment.js").ServiceEnvironment;
+const hiddenConfiguration: Extract<
+  keyof BusinessEnvironment,
+  "serviceConfig" | "runtimeConfig"
+> extends never
+  ? true
+  : false = true;
 assert.equal(hiddenConfiguration, true);
+
+await test("node-scoped listener records rejection and applied generation", () => {
+  const initial = new RuntimeConfig(config(0)),
+    candidate = new RuntimeConfig(config(1));
+  const store = new RuntimeConfigStore(initial),
+    metrics = new TestMetrics();
+  const env = new ServiceRuntimeEnvironment(
+    store,
+    1,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    metrics
+  );
+  let reject = true;
+  configListenerEnvironment(env,
+    { kind: "stream", id: 7, name: "map", initialGeneration: initial.generation() }
+  ).registerConfigListener(
+    { verifyConfig: () => (reject ? new Error("bad") : undefined), applyConfig: () => {} }
+  );
+  const labels = {
+    service: "Order Service",
+    node_kind: "stream",
+    node: "map",
+    node_id: "7",
+    listener: "0"
+  };
+  assert.throws(() => store.publish(candidate), /verification rejected/);
+  // Registration and rejection before start must not lose telemetry.
+  env.setConfigListenerContext(Context.background());
+  assert.equal(
+    metrics.counterValue("service_config_listener_updates_total", {
+      ...labels,
+      phase: "verify",
+      event: "error"
+    }),
+    1
+  );
+  assert.equal(
+    metrics.gaugeValue("service_config_listener_observed_generation", labels),
+    candidate.generation()
+  );
+  assert.equal(
+    metrics.gaugeValue("service_config_listener_applied_generation", labels),
+    initial.generation()
+  );
+  reject = false;
+  store.publish(candidate);
+  assert.equal(
+    metrics.gaugeValue("service_config_listener_applied_generation", labels),
+    candidate.generation()
+  );
+});

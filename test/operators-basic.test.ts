@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -37,7 +38,7 @@ function streamConfig<const T extends TransformationType>(
   return {
     id,
     name,
-    properties: {},
+    properties: new Properties(),
     type,
     pipeline: "main",
     idService: 1,

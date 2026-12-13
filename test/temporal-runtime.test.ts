@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -31,7 +32,7 @@ await test("Temporal leaves process signals to the service lifecycle with option
     tlsCertFile: "",
     tlsKeyFile: "",
     workerStopTimeout: 1_000,
-    properties: {}
+    properties: new Properties()
   } satisfies TemporalDataConnectorConfig;
   const environment = {
     runtimeConfig: () => ({ dataConnectorById: () => config }),

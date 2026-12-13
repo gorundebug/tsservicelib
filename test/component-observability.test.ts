@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -27,7 +28,7 @@ await test("link metrics and spans use receiving pipeline and component definiti
     idSources: [],
     xPos: 0,
     yPos: 0,
-    properties: {}
+    properties: new Properties()
   };
   const targetConfig: MapStreamConfig = {
     ...sourceConfig,
@@ -96,7 +97,7 @@ await test("config parser preserves optional component without hiding it in prop
     types: {}
   });
   assert.equal(config.streams[0]?.component, "Customer Pricing");
-  assert.equal(config.streams[0].properties["component"], undefined);
+  assert.equal(config.streams[0].properties.string("component"), undefined);
   assert.throws(
     () => parseCanonicalConfig({ streams: { price: { ...stream, component: 42 } } }),
     /component.*string/
@@ -114,7 +115,7 @@ await test("observability does not require auxiliary feedback nodes in canonical
     idSources: [],
     xPos: 0,
     yPos: 0,
-    properties: {}
+    properties: new Properties()
   };
   const metrics = new TestMetrics(),
     tracing = new TestTracing();

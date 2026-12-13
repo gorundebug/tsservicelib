@@ -1,9 +1,10 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Connector, makeConnector } from '../dist/dataquery/s3aws/index.js';
 import { requireS3AWSDataConnectorConfig, requireQueryEndpointConfig } from '../dist/runtime/config/query.js';
 
-const config = { id: 91, name: 'objects', type: 18, implementation: 'node/aws', region: 'us-east-1', forcePathStyle: true, properties: {} };
+const config = { id: 91, name: 'objects', type: 18, implementation: 'node/aws', region: 'us-east-1', forcePathStyle: true, properties: new Properties() };
 const context = { signal: () => new AbortController().signal };
 test('managed S3 connector owns a single native client and rejects use outside its lifecycle', async () => {
   const entries = new Map();
@@ -48,12 +49,12 @@ test('S3 canonical configuration retains endpoint settings without treating them
     endpoints: { list: { id: 92, name: 'list', idDataConnector: config.id, queryOperation: 'ListObjects', bucket: 'catalog', enabled: false } }
   });
   new RuntimeConfig(parsed);
-  assert.equal(parsed.dataConnectors[0].properties.region, undefined);
-  assert.equal(parsed.dataConnectors[0].properties.forcePathStyle, undefined);
-  assert.equal(parsed.dataConnectors[0].properties.customSetting, 'keep');
+  assert.equal(parsed.dataConnectors[0].properties.string("region"), undefined);
+  assert.equal(parsed.dataConnectors[0].properties.bool("forcePathStyle"), undefined);
+  assert.equal(parsed.dataConnectors[0].properties.string("customSetting"), 'keep');
   assert.equal(parsed.endpoints[0].enabled, false);
   assert.equal(parsed.endpoints[0].bucket, 'catalog');
-  assert.equal(parsed.endpoints[0].properties.bucket, undefined);
+  assert.equal(parsed.endpoints[0].properties.string("bucket"), undefined);
   assert.throws(() => new RuntimeConfig({ ...parsed, endpoints: [{ ...parsed.endpoints[0], queryOperation: 'Rows' }] }), /operation/);
 });
 

@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { Duplex, Readable } from "node:stream";
 import { test } from "node:test";
@@ -66,7 +67,7 @@ for (const [mode, grpcMethodType, make] of modes) {
           id: 1,
           name: "input",
           type: "Input",
-          properties: {},
+          properties: new Properties(),
           pipeline: "main",
           idService: 1,
           idSource: 0,
@@ -79,7 +80,7 @@ for (const [mode, grpcMethodType, make] of modes) {
         const endpoint: GrpcEndpointConfig = {
           id: 100,
           name: "rpc",
-          properties: {},
+          properties: new Properties(),
           idDataConnector: 10,
           grpcMethodType,
           methodName: "Call"
@@ -88,7 +89,7 @@ for (const [mode, grpcMethodType, make] of modes) {
           id: 10,
           name: "grpc",
           type: 2,
-          properties: {},
+          properties: new Properties(),
           implementation: "grpc/grpc-js",
           connectionsCount: 1
         };

@@ -1,4 +1,5 @@
-export type Properties = Readonly<Record<string, unknown>>;
+import type { Properties } from "./properties.js";
+export { Properties, PropertyValue, PropertyError } from "./properties.js";
 export type KubernetesWorkloadType = "Deployment" | "StatefulSet";
 
 export interface NamedIdentity {
@@ -973,7 +974,6 @@ export interface PulsarEndpointConfigDocument extends EndpointConfigDocumentBase
   readonly publisherMaxInFlight?: number | undefined;
 }
 
-
 export interface PostgreSQLKyselyDataConnectorConfig extends DataConnectorConfig {
   readonly type: 13;
   readonly connectionString: string;
@@ -983,7 +983,8 @@ export interface PostgreSQLKyselyDataConnectorConfig extends DataConnectorConfig
 }
 export interface QueryEndpointConfig extends EndpointConfig, FunctionConfig {
   readonly enabled: boolean;
-  readonly queryOperation: "Rows" | "Execute" | "GetObject" | "HeadObject" | "ListObjects" | "PutObject" | "DeleteObject";
+  readonly queryOperation:
+    "Rows" | "Execute" | "GetObject" | "HeadObject" | "ListObjects" | "PutObject" | "DeleteObject";
   readonly fetchSize: number;
   readonly sqlFile?: string | undefined;
   readonly bucket?: string | undefined;
@@ -999,7 +1000,8 @@ export interface PostgreSQLKyselyDataConnectorConfigDocument extends DataConnect
 
 export interface QueryEndpointConfigDocument extends EndpointConfigDocumentBase {
   readonly enabled?: boolean | undefined;
-  readonly queryOperation: "Rows" | "Execute" | "GetObject" | "HeadObject" | "ListObjects" | "PutObject" | "DeleteObject";
+  readonly queryOperation:
+    "Rows" | "Execute" | "GetObject" | "HeadObject" | "ListObjects" | "PutObject" | "DeleteObject";
   readonly fetchSize?: number | undefined;
   readonly sqlFile?: string | undefined;
   readonly bucket?: string | undefined;

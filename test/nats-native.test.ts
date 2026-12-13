@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { spawn, execFileSync, type ChildProcess } from "node:child_process";
@@ -135,7 +136,7 @@ const inputConfig: InputStreamConfig = {
   name: "input",
   type: "Input",
   pipeline: "main",
-  properties: {},
+  properties: new Properties(),
   idService: 1,
   idSource: 0,
   idSources: [],
@@ -165,7 +166,7 @@ function config(url: string, kind: 7 | 8): NATSDataConnectorConfig {
     name: "broker",
     type: kind,
     implementation: "@nats-io/transport-node",
-    properties: {},
+    properties: new Properties(),
     servers: [url],
     connectTimeoutMs: 1000,
     operationTimeoutMs: 2000
@@ -180,7 +181,7 @@ function endpoint(
     id: source ? 100 : 101,
     name: source ? "receive" : "publish",
     idDataConnector: 10,
-    properties: {},
+    properties: new Properties(),
     subject: "events.test",
     enabled: true,
     createStream: false,

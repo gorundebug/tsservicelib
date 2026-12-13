@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import { observeCancellationListeners } from "./support/cancellation-listeners.js";
 import assert from "node:assert/strict";
 import { test, before, after } from "node:test";
@@ -152,7 +153,7 @@ const inputConfig: InputStreamConfig = {
   name: "input",
   type: "Input",
   pipeline: "main",
-  properties: {},
+  properties: new Properties(),
   idService: 1,
   idSource: 0,
   idSources: [],
@@ -182,7 +183,7 @@ function config(url: string, kind: 10): RedisStreamsDataConnectorConfig {
     name: "broker",
     type: kind,
     implementation: "node-redis",
-    properties: {},
+    properties: new Properties(),
     servers: [url],
     redisDatabase: 0,
     password: "adapter-test",
@@ -199,7 +200,7 @@ function endpoint(
     id: source ? 100 : 101,
     name: source ? "receive" : "publish",
     idDataConnector: 10,
-    properties: {},
+    properties: new Properties(),
     streamKey: "unused",
     enabled: true,
     ...(source
@@ -235,7 +236,21 @@ function sourceHarness(
   const record = new Recording(resultConfig, env);
   if (!results) input.setConsumer(record);
   makeSource(input, handler);
-  return { metrics, count: (observation: string) => metrics.counterValue("broker_endpoint_source_observations_total", {protocol: "redisstreams", connector: config(url, kind).name, endpoint: ep.name, observation}), env, input, output, record, source: present(env.dataSourceById(10)) };
+  return {
+    metrics,
+    count: (observation: string) =>
+      metrics.counterValue("broker_endpoint_source_observations_total", {
+        protocol: "redisstreams",
+        connector: config(url, kind).name,
+        endpoint: ep.name,
+        observation
+      }),
+    env,
+    input,
+    output,
+    record,
+    source: present(env.dataSourceById(10))
+  };
 }
 function sourceHandler(
   consume: (
@@ -1149,13 +1164,26 @@ void test(
   }
 );
 
-await test("redis completed requests retain bounded generation cancellation listeners", { ...enabled, timeout: 60000 }, async (t) => {
+await test(
+  "redis completed requests retain bounded generation cancellation listeners",
+  { ...enabled, timeout: 60000 },
+  async (t) => {
     const observation = observeCancellationListeners();
     t.after(observation.restore);
-    const key = name(), peer = await setup(key);
+    const key = name(),
+      peer = await setup(key);
     t.after(() => peer.destroy());
-    const handler = sourceHandler(async (_ctx, _sc, m, result) => { await m.ack(); result.done(); });
-    const source = sourceHarness(url, 10, handler, endpoint(10, true, { streamKey: key, claimIdleMs: 60000 }), true);
+    const handler = sourceHandler(async (_ctx, _sc, m, result) => {
+      await m.ack();
+      result.done();
+    });
+    const source = sourceHarness(
+      url,
+      10,
+      handler,
+      endpoint(10, true, { streamKey: key, claimIdleMs: 60000 }),
+      true
+    );
     t.after(() => source.source.stop(new Context().bounded(1000)));
     await source.source.start(new Context());
     for (let i = 0; i < 1024; i++) {
@@ -1166,4 +1194,5 @@ await test("redis completed requests retain bounded generation cancellation list
     assert.equal(handler.failures.length, 0);
     await source.source.stop(new Context().bounded(1000));
     observation.assertBounded();
-});
+  }
+);

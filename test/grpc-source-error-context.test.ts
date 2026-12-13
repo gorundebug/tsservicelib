@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { Duplex, Readable } from "node:stream";
 import { test } from "node:test";
@@ -33,42 +34,82 @@ const modes = [
 
 for (const [mode, grpcMethodType, make] of modes) {
   for (const transportThrows of [false, true]) {
-    await test(`${mode} failure logging retains RPC context, transportThrows=${String(transportThrows)}`,
-      { timeout: 2000 }, async (t) => {
+    await test(
+      `${mode} failure logging retains RPC context, transportThrows=${String(transportThrows)}`,
+      { timeout: 2000 },
+      async (t) => {
         const config: InputStreamConfig = {
-          id: 1, name: "input", type: "Input", properties: {}, pipeline: "main",
-          idService: 1, idSource: 0, idSources: [], xPos: 0, yPos: 0,
-          idEndpoint: 100, valueType: "timestamp"
+          id: 1,
+          name: "input",
+          type: "Input",
+          properties: new Properties(),
+          pipeline: "main",
+          idService: 1,
+          idSource: 0,
+          idSources: [],
+          xPos: 0,
+          yPos: 0,
+          idEndpoint: 100,
+          valueType: "timestamp"
         };
         const endpoint: GrpcEndpointConfig = {
-          id: 100, name: "rpc", properties: {}, idDataConnector: 10,
-          grpcMethodType, methodName: "Call"
+          id: 100,
+          name: "rpc",
+          properties: new Properties(),
+          idDataConnector: 10,
+          grpcMethodType,
+          methodName: "Call"
         };
         const connector: GrpcDataConnectorConfig = {
-          id: 10, name: "grpc", type: 2, properties: {},
-          implementation: "grpc/grpc-js", connectionsCount: 1
+          id: 10,
+          name: "grpc",
+          type: 2,
+          properties: new Properties(),
+          implementation: "grpc/grpc-js",
+          connectionsCount: 1
         };
         const environment = makeTestEnvironment([config], {
-          endpoints: [endpoint], dataConnectors: [connector]
+          endpoints: [endpoint],
+          dataConnectors: [connector]
         });
-        registerTestSerdeType<Timestamp>(environment, "timestamp",
-          (value): value is Timestamp => typeof value === "object" && value !== null);
+        registerTestSerdeType<Timestamp>(
+          environment,
+          "timestamp",
+          (value): value is Timestamp => typeof value === "object" && value !== null
+        );
         environment.serdeRegistry().registerStreamErrorType(1, errorSerdeType);
         const input = makeInputStream<Timestamp, Timestamp, Error>(config, environment);
-        const handler: EndpointHandler<undefined, Timestamp, Timestamp, Timestamp, Timestamp, Error> = {
+        const handler: EndpointHandler<
+          undefined,
+          Timestamp,
+          Timestamp,
+          Timestamp,
+          Timestamp,
+          Error
+        > = {
           beginRequest: (context) => ({ context, state: undefined }),
-          consumeMessage: (context, _stream, _state, request, _result, sender) => sender.send(context, request),
+          consumeMessage: (context, _stream, _state, request, _result, sender) =>
+            sender.send(context, request),
           getMessageId: () => "message",
           eof: () => undefined,
           endRequest: () => undefined
         };
         const service = {
-          kind: "service", name: "Test", typeName: "test.Test", methods: [], method: {},
+          kind: "service",
+          name: "Test",
+          typeName: "test.Test",
+          methods: [],
+          method: {},
           file: TimestampSchema.file
         } as unknown as DescService;
         const method = {
-          kind: "rpc", name: "Call", localName: "call", parent: service,
-          methodKind: mode, input: TimestampSchema, output: TimestampSchema
+          kind: "rpc",
+          name: "Call",
+          localName: "call",
+          parent: service,
+          methodKind: mode,
+          input: TimestampSchema,
+          output: TimestampSchema
         } as unknown as DescMethod;
         service.methods.push(method);
         service.method["call"] = method;
@@ -95,7 +136,9 @@ for (const [mode, grpcMethodType, make] of modes) {
             ? new Readable(requestOptions)
             : new Duplex({
                 ...requestOptions,
-                write(_value, _encoding, done) { done(); }
+                write(_value, _encoding, done) {
+                  done();
+                }
               }),
           { metadata, request, getDeadline: () => Date.now() + 10_000 }
         );
@@ -115,18 +158,27 @@ for (const [mode, grpcMethodType, make] of modes) {
           if (logs.length === (transportThrows ? 2 : 1)) observed.resolve(undefined);
         });
         if (transportThrows && (mode === "server_streaming" || mode === "bidi_streaming")) {
-          t.mock.method(call, "destroy", () => { throw transportFailure; });
+          t.mock.method(call, "destroy", () => {
+            throw transportFailure;
+          });
         }
-        const handle = (consumer as unknown as {
-          handle(): (call: unknown, callback: (error: Error | null) => void) => void;
-        }).handle();
+        const handle = (
+          consumer as unknown as {
+            handle(): (call: unknown, callback: (error: Error | null) => void) => void;
+          }
+        ).handle();
         try {
-          handle(call, () => { if (transportThrows) throw transportFailure; });
+          handle(call, () => {
+            if (transportThrows) throw transportFailure;
+          });
           await observed.promise;
           assert.ok(requestContext);
-          assert.deepEqual(logs.map((entry) => entry.message), transportThrows
-            ? ["gRPC request handler failed", "gRPC request failure reporting failed"]
-            : ["gRPC request handler failed"]);
+          assert.deepEqual(
+            logs.map((entry) => entry.message),
+            transportThrows
+              ? ["gRPC request handler failed", "gRPC request failure reporting failed"]
+              : ["gRPC request handler failed"]
+          );
           for (const entry of logs) {
             assert.equal((entry.context as MessageContext).streamId(), "failed-rpc-owner");
             assert.equal(entry.context.signal(), requestContext.signal());
@@ -137,6 +189,7 @@ for (const [mode, grpcMethodType, make] of modes) {
           t.mock.restoreAll();
           call.destroy();
         }
-      });
+      }
+    );
   }
 }

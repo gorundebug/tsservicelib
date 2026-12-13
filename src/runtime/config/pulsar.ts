@@ -56,7 +56,7 @@ export function requirePulsarDataConnectorConfig(
   if ((c.token || c.adminToken) && c.tlsCertFile)
     throw new Error("select Pulsar token or TLS identity");
   for (const key of ["username", "password", "credentialsFile", "tlsEnabled", "tlsServerName"])
-    if (key in c || key in c.properties) throw new Error(`unsupported Pulsar option ${key}`);
+    if (key in c || c.properties.has(key)) throw new Error(`unsupported Pulsar option ${key}`);
   bound("connectTimeoutMs", c.connectTimeoutMs, 2147483647);
   bound("operationTimeoutMs", c.operationTimeoutMs, 2147483647);
   return c;

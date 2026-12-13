@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -27,7 +28,7 @@ function sourceConfig(id: number, name: string): StreamConfig {
   return {
     id,
     name,
-    properties: {},
+    properties: new Properties(),
     type: "Map",
     pipeline: "main",
     idService: 1,
@@ -41,7 +42,7 @@ function sourceConfig(id: number, name: string): StreamConfig {
 const multiJoinConfig: MultiJoinStreamConfig = {
   id: 4,
   name: "aggregate",
-  properties: {},
+  properties: new Properties(),
   type: "MultiJoin",
   pipeline: "main",
   idService: 1,

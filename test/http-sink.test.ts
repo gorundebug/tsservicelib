@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
@@ -43,7 +44,7 @@ import { makeTestSerde } from "./support/environment.js";
 const sourceConfig: StreamConfig = {
   id: 1,
   name: "source",
-  properties: {},
+  properties: new Properties(),
   type: "Map",
   pipeline: "main",
   idService: 1,
@@ -56,7 +57,7 @@ const sourceConfig: StreamConfig = {
 const sinkConfig: SinkStreamConfig = {
   id: 2,
   name: "inventoryCall",
-  properties: {},
+  properties: new Properties(),
   type: "Sink",
   pipeline: "main",
   component: "Reserve Inventory",
@@ -72,7 +73,7 @@ const sinkConfig: SinkStreamConfig = {
 const resultConfig: StreamConfig = {
   id: 3,
   name: "result",
-  properties: {},
+  properties: new Properties(),
   type: "Map",
   pipeline: "main",
   idService: 1,
@@ -89,7 +90,7 @@ function canonicalConfig(): CanonicalConfig<HttpDataConnectorConfig, HttpEndpoin
         id: 1,
         name: "orderservice",
         color: "#000000",
-        properties: {},
+        properties: new Properties(),
         environment: "test",
         grpcHost: "127.0.0.1",
         grpcPort: 9201,
@@ -114,7 +115,7 @@ function canonicalConfig(): CanonicalConfig<HttpDataConnectorConfig, HttpEndpoin
         host: "inventoryservice",
         port: 9092,
         useDedicatedListener: false,
-        properties: {}
+        properties: new Properties()
       }
     ],
     endpoints: [
@@ -124,14 +125,14 @@ function canonicalConfig(): CanonicalConfig<HttpDataConnectorConfig, HttpEndpoin
         idDataConnector: 10,
         httpMethodType: "POST",
         path: "/v1/processorderitem",
-        properties: {}
+        properties: new Properties()
       }
     ],
     pools: [],
     links: [],
     modules: [],
     types: [],
-    properties: {}
+    properties: new Properties()
   };
 }
 

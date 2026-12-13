@@ -1,3 +1,4 @@
+import { serializeConfigSnapshot } from "../../runtime/config/snapshot.js";
 import { executeChild, scheduleActivity, workflowInfo } from "@temporalio/workflow";
 
 import { isTemporalEndpointConfig } from "../../runtime/config/schedule.js";
@@ -109,7 +110,7 @@ async function executeEndpoint(
   );
   const request: EndpointWorkflowRequest = {
     executionType: endpoint.temporalExecutionType,
-    runtimeConfig,
+    runtimeConfig: serializeConfigSnapshot(runtimeConfig),
     telemetry: { noopMetrics: !metricsEnabled, noopTracing: !tracingEnabled },
     activityType: temporalEndpointActivityType(connectorName, endpoint.name),
     activityStartToCloseTimeout: endpoint.activityStartToCloseTimeout,

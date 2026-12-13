@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import {
   RuntimeConfig,
   RuntimeConfigStore,
@@ -59,7 +60,7 @@ export function makeTestEnvironmentWithStore(
         id: 1,
         name: "test-service",
         color: "#000000",
-        properties: {},
+        properties: new Properties(),
         environment: "test",
         grpcHost: "127.0.0.1",
         grpcPort: 9201,
@@ -82,7 +83,7 @@ export function makeTestEnvironmentWithStore(
     links: options.links ?? [],
     modules: [],
     types: [],
-    properties: {}
+    properties: new Properties()
   };
   const store = new RuntimeConfigStore(new RuntimeConfig(config));
   const environment = new ServiceRuntimeEnvironment(

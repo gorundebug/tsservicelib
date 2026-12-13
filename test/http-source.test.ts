@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { connect as connectTcp, type Socket } from "node:net";
@@ -37,7 +38,7 @@ import { makeTestSerde } from "./support/environment.js";
 const inputConfig = {
   id: 1,
   name: "processOrder",
-  properties: {},
+  properties: new Properties(),
   type: "Input",
   pipeline: "main",
   idService: 1,
@@ -52,7 +53,7 @@ const inputConfig = {
 const downstreamConfig: StreamConfig = {
   id: 2,
   name: "downstream",
-  properties: {},
+  properties: new Properties(),
   type: "Map",
   pipeline: "main",
   idService: 1,
@@ -77,7 +78,7 @@ function canonicalConfig(
         id: 1,
         name: "orderservice",
         color: "#000000",
-        properties: {},
+        properties: new Properties(),
         environment: "test",
         grpcHost: "127.0.0.1",
         grpcPort: 9201,
@@ -102,7 +103,7 @@ function canonicalConfig(
         host: "127.0.0.1",
         port: 9091,
         useDedicatedListener: false,
-        properties: {}
+        properties: new Properties()
       }
     ],
     endpoints: [
@@ -112,18 +113,22 @@ function canonicalConfig(
         idDataConnector: 10,
         httpMethodType: "POST",
         path: "/v1/processorder",
-        properties: {}
+        properties: new Properties()
       }
     ],
     pools: [],
     links: [],
     modules: [],
     types: [],
-    properties: {}
+    properties: new Properties()
   };
 }
 
-function environment(metrics?: Metrics, tracing?: Tracing, httpPort?: number): ServiceRuntimeEnvironment {
+function environment(
+  metrics?: Metrics,
+  tracing?: Tracing,
+  httpPort?: number
+): ServiceRuntimeEnvironment {
   return new ServiceRuntimeEnvironment(
     new RuntimeConfigStore(new RuntimeConfig(canonicalConfig(httpPort))),
     1,

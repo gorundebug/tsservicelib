@@ -1,4 +1,5 @@
-export type Properties = Readonly<Record<string, unknown>>;
+import type { Properties } from "./properties.js";
+export { Properties, PropertyValue, PropertyError } from "./properties.js";
 export type KubernetesWorkloadType = "Deployment" | "StatefulSet";
 export interface NamedIdentity {
     readonly id: number;
@@ -796,5 +797,4 @@ export interface S3AWSDataConnectorConfigDocument extends DataConnectorConfigDoc
     readonly address?: string | undefined;
     readonly forcePathStyle?: boolean | undefined;
 }
-export {};
 //# sourceMappingURL=types.d.ts.map

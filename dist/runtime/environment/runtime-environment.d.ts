@@ -12,8 +12,21 @@ import { type Caller, type CallerFactory, type RuntimeStream, type TypedStreamCo
 import { type Logger } from "./log.js";
 import { type Metrics } from "./metrics/index.js";
 import type { Tracing } from "./tracing/index.js";
-/** Synchronous observer of an accepted read-only configuration snapshot. */
-export type ConfigListener = (config: RuntimeConfig) => void;
+/** Mandatory two-phase target: docs/config-listener-contract.md.
+ * Verify is pure; apply repeats deterministic parsing and publishes node state.
+ * See registerConfigListener for the mandatory contract.
+ */
+export interface ConfigListener {
+    verifyConfig(config: RuntimeConfig): Error | undefined;
+    /** Synchronous application; no error return. See registerConfigListener. */
+    applyConfig(config: RuntimeConfig): void;
+}
+export interface ConfigListenerIdentity {
+    readonly kind: "service" | "stream" | "endpoint";
+    readonly id: number;
+    readonly name: string;
+    readonly initialGeneration: number;
+}
 export interface RuntimeGraphLink {
     readonly from: number;
     readonly to: number;
@@ -22,6 +35,26 @@ export type JoinStorageFactory = <K>(storageType: JoinStorageType, config: JoinS
 /** Business-facing environment: initial config comes from the maker. */
 export interface ServiceEnvironment {
     serdeRegistry(): SerdeRegistry;
+    /**
+     * Register a synchronous service-lifetime listener; no initial replay.
+     * VerifyConfig is pure: validate without active-state mutation, external resource
+     * creation or retained preparation. All listeners verify before any apply;
+     * any verification error/panic rejects the candidate without application.
+     * ApplyConfig receives the same immutable candidate and may repeat deterministic
+     * parsing. It has no error return and must not fail. The developer owns atomic
+     * publication within the node and resource lifetimes. No cleanup/rollback hooks
+     * or request-wide generation consistency are provided. Never silently ignore an
+     * unexpected apply failure; it is a programming contract violation.
+     * Example (parseSettings is pure; settings is an immutable reference):
+     * env.registerConfigListener({
+     *   verifyConfig(cfg) {
+     *     try { parseSettings(cfg); return undefined; }
+     *     catch (e) { return e instanceof Error ? e : new Error(String(e)); }
+     *   },
+     *   applyConfig(cfg) { settings = parseSettings(cfg); } // unexpected errors propagate
+     * });
+     * See docs/config-listener-contract.md.
+     */
     registerConfigListener(listener: ConfigListener): void;
     log(): Logger;
     metrics(): Metrics;
@@ -30,7 +63,8 @@ export interface ServiceEnvironment {
 export interface RuntimeEnvironment extends ServiceEnvironment {
     /** Optional deterministic wait adapter; does not wait for graph quiescence. */
     waitSubStreamResult?(result: Promise<void>): Promise<void>;
-    registerConfigListener(listener: ConfigListener): void;
+    /** SDK-only maker registration. Business code uses registerConfigListener(listener). */
+    registerNodeConfigListener(listener: ConfigListener, identity: ConfigListenerIdentity): void;
     runtimeConfig(): RuntimeConfig;
     serviceConfig(): ServiceConfig;
     registerStream(stream: RuntimeStream): void;
@@ -77,13 +111,13 @@ export interface RuntimeBuildable {
 export declare class ServiceRuntimeEnvironment<T extends CanonicalConfig = CanonicalConfig> implements RuntimeEnvironment {
     #private;
     constructor(config: RuntimeConfigStore<T>, serviceId: number, callerFactory?: CallerFactory, delayPool?: DelayPool, serdeRegistry?: SerdeRegistry, logger?: Logger, metrics?: Metrics, tracing?: Tracing, taskPools?: ReadonlyMap<string, TaskPool>, priorityTaskPools?: ReadonlyMap<string, PriorityTaskPool>, joinStorageFactory?: JoinStorageFactory);
-    /** Observe future snapshots; no initial replay or manual unsubscribe. */
     registerConfigListener(listener: ConfigListener): void;
-    /** @internal Uses the actual owner context supplied at service startup. */
+    registerNodeConfigListener(listener: ConfigListener, identity: ConfigListenerIdentity): void;
+    private countListener;
     setConfigListenerContext(context: Context): void;
-    /** @internal Stop notifications before releasing business handlers. */
+    private reportConfigFailure;
     closeConfigListeners(): void;
-    private notifyConfigListeners;
+    private prepareConfigListeners;
     runtimeConfig(): RuntimeConfig<T>;
     taskPool(name: string): TaskPool | undefined;
     priorityTaskPool(name: string): PriorityTaskPool | undefined;

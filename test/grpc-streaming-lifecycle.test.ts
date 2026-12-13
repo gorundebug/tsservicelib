@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -154,7 +155,7 @@ async function fixture(mode: Mode, handler: Handler) {
   const sourceConfig: StreamConfig = {
     id: 1,
     name: "source",
-    properties: {},
+    properties: new Properties(),
     type: "Map",
     pipeline: "main",
     idService: 1,
@@ -176,7 +177,7 @@ async function fixture(mode: Mode, handler: Handler) {
   const connector: GrpcDataConnectorConfig = {
     id: 10,
     name: "lifecycle",
-    properties: {},
+    properties: new Properties(),
     type: 2,
     implementation: "grpc/grpc-js",
     address: `127.0.0.1:${String(port)}`,
@@ -185,7 +186,7 @@ async function fixture(mode: Mode, handler: Handler) {
   const endpoint: GrpcEndpointConfig = {
     id: 100,
     name: "exchange",
-    properties: {},
+    properties: new Properties(),
     idDataConnector: 10,
     grpcMethodType: mode === "client" ? "ClientStreaming" : "BidirectionalStreaming",
     methodName: "Exchange"

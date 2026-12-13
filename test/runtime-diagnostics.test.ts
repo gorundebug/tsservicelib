@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -17,7 +18,7 @@ await test("service runtime exposes Node event-loop and accepted-work diagnostic
         id: 1,
         name: "orders",
         color: "#000000",
-        properties: {},
+        properties: new Properties(),
         environment: "test",
         grpcHost: "127.0.0.1",
         grpcPort: 0,
@@ -39,7 +40,7 @@ await test("service runtime exposes Node event-loop and accepted-work diagnostic
     links: [],
     modules: [],
     types: [],
-    properties: {}
+    properties: new Properties()
   };
   const metrics = new PrometheusMetricsEngine();
   const app = new ServiceApp(new RuntimeConfigStore(new RuntimeConfig(config)), 1, {

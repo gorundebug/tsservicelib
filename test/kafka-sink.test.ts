@@ -1,3 +1,4 @@
+import { Properties } from "@gorundebug/tsservicelib/runtime/config";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -35,7 +36,7 @@ import { makeTestEnvironmentWithStore } from "./support/environment.js";
 const sourceConfig: StreamConfig = {
   id: 1,
   name: "source",
-  properties: {},
+  properties: new Properties(),
   type: "Map",
   pipeline: "main",
   idService: 1,
@@ -47,7 +48,7 @@ const sourceConfig: StreamConfig = {
 const sinkConfig: SinkStreamConfig = {
   id: 2,
   name: "publish",
-  properties: {},
+  properties: new Properties(),
   type: "Sink",
   pipeline: "main",
   idService: 1,
@@ -69,7 +70,7 @@ const connectorConfig: KafkaDataConnectorConfig = {
   name: "events",
   type: 3,
   implementation: "confluent/kafka-javascript",
-  properties: {},
+  properties: new Properties(),
   brokers: "broker-a:9092, broker-b:9092",
   dialTimeout: 500,
   usePartitioner: false,
@@ -83,7 +84,7 @@ function endpointConfig(enabled: boolean): KafkaEndpointConfig {
     id: 100,
     name: "orderProcessed",
     idDataConnector: 10,
-    properties: {},
+    properties: new Properties(),
     enabled,
     createTopic: true,
     topic: "order-processed",
@@ -543,17 +544,27 @@ for (const boundary of ["delivery", "flush", "disconnect"] as const) {
     const h = makeHarness(true);
     const producer = h.factory.producerInstance;
     let release!: () => void;
-    const held = new Promise<void>((resolve) => { release = resolve; });
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     let calls = 0;
     if (boundary === "delivery") producer.deferDelivery = true;
-    else t.mock.method(producer, boundary, async () => { calls += 1; await held; });
+    else
+      t.mock.method(producer, boundary, async () => {
+        calls += 1;
+        await held;
+      });
     await h.dataSink.start(new Context());
     await h.source.emit(new MessageContext(), "payload");
     await new Promise<void>((resolve) => setImmediate(resolve));
-    await assert.rejects(h.dataSink.stop(new Context().bounded(5)), { name: "RuntimeDrainTimeoutError" });
+    await assert.rejects(h.dataSink.stop(new Context().bounded(5)), {
+      name: "RuntimeDrainTimeoutError"
+    });
     await assert.rejects(h.dataSink.start(new Context()), /already started/);
     let done = false;
-    const second = h.dataSink.stop(new Context()).then(() => { done = true; });
+    const second = h.dataSink.stop(new Context()).then(() => {
+      done = true;
+    });
     await new Promise<void>((resolve) => setImmediate(resolve));
     assert.equal(done, false);
     if (boundary === "delivery") {
@@ -575,8 +586,11 @@ await test("Kafka native shutdown failure remains visible on repeated Stop", asy
   const failure = new Error("native flush failed");
   let closes = 0;
   t.mock.method(h.factory.producerInstance, "flush", () => Promise.reject(failure));
-  t.mock.method(h.factory.producerInstance, "disconnect", async () => { closes += 1; });
+  t.mock.method(h.factory.producerInstance, "disconnect", async () => {
+    closes += 1;
+  });
   await h.dataSink.start(new Context());
-  for (let i = 0; i < 2; ++i) await assert.rejects(h.dataSink.stop(new Context()), (e) => e === failure);
+  for (let i = 0; i < 2; ++i)
+    await assert.rejects(h.dataSink.stop(new Context()), (e) => e === failure);
   assert.equal(closes, 1);
 });
