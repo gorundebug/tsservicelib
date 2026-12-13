@@ -471,3 +471,24 @@ await test("Workflow storage lifecycle preserves caller context and cancellation
   await environment.finish(context);
   assert.deepEqual(calls, ["start", "stop"]);
 });
+
+
+await test("Workflow makers may register listeners without replay or reload subscription", () => {
+  const environment = new TemporalWorkflowEnvironment(workflowPoolConfig(1), 1, makeDefaultSerdeRegistry(), {
+    logger: noopLogger, noopMetrics: true, noopTracing: true
+  });
+  const calls: string[] = [];
+  const listener = {
+    verifyConfig: () => { calls.push("verify"); return undefined; },
+    applyConfig: () => { calls.push("apply"); }
+  };
+  environment.registerConfigListener(listener);
+  environment.registerNodeConfigListener(listener, {
+    kind: "stream", id: 7, name: "delay", initialGeneration: 1
+  });
+  assert.deepEqual(calls, []);
+  assert.throws(() => environment.registerConfigListener({
+    // @ts-expect-error Runtime validation also rejects untyped async callbacks.
+    verifyConfig: async () => {}, applyConfig: () => {}
+  }), /synchronous/);
+});

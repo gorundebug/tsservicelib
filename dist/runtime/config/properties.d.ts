@@ -30,7 +30,7 @@ export declare class PropertyValue {
     array(): readonly PropertyValue[];
 }
 /** Immutable configuration properties. Arbitrary names and nested values remain
- * supported. Missing keys return undefined; wrong types throw PropertyError.
+ * supported. Without a fallback, missing keys return undefined; wrong types throw PropertyError.
  * Duration returns bigint nanoseconds; numeric input means milliseconds.
  */
 export declare class Properties {
@@ -44,9 +44,15 @@ export declare class Properties {
     has(name: string): boolean;
     isNull(name: string): boolean;
     private value;
+    /** Fallback only for a missing key; present null or invalid values still throw. */
     string(name: string): string | undefined;
+    string(name: string, defaultValue: string): string;
+    /** Fallback only for a missing key; present null or invalid values still throw. */
     bool(name: string): boolean | undefined;
+    bool(name: string, defaultValue: boolean): boolean;
+    /** Fallback only for a missing key; present null or invalid values still throw. */
     int(name: string): number | undefined;
+    int(name: string, defaultValue: number): number;
     uint(name: string): number | undefined;
     int8(name: string): number | undefined;
     int16(name: string): number | undefined;
@@ -58,7 +64,9 @@ export declare class Properties {
     uint64(name: string): bigint | undefined;
     float32(name: string): number | undefined;
     float64(name: string): number | undefined;
+    /** Fallback only for a missing key; present null or invalid values still throw. */
     duration(name: string): bigint | undefined;
+    duration(name: string, defaultValue: bigint): bigint;
     object(name: string): Properties | undefined;
     array(name: string): readonly PropertyValue[] | undefined;
 }

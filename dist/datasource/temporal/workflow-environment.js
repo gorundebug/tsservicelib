@@ -73,8 +73,15 @@ export class TemporalWorkflowEnvironment {
     registerNodeConfigListener(listener, _identity) {
         this.registerConfigListener(listener);
     }
-    registerConfigListener(_listener) {
-        throw new Error("Config reload is unavailable in a Temporal Workflow: its config is fixed by workflow history");
+    /** Accept shared makers; workflow history fixes config and there is no initial replay. */
+    registerConfigListener(listener) {
+        if (typeof listener.verifyConfig !== "function" || typeof listener.applyConfig !== "function")
+            throw new TypeError("two-phase config listener required");
+        for (const callback of [listener.verifyConfig, listener.applyConfig]) {
+            if (callback.constructor.name === "AsyncFunction")
+                throw new TypeError("config listener must be synchronous");
+        }
+        // No process reload subscription, retained callback, or invocation in workflow code.
     }
     serviceConfig() {
         const config = this.runtimeConfig().serviceById(this.#serviceId);

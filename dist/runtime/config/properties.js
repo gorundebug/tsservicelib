@@ -179,7 +179,7 @@ export class PropertyValue {
     }
 }
 /** Immutable configuration properties. Arbitrary names and nested values remain
- * supported. Missing keys return undefined; wrong types throw PropertyError.
+ * supported. Without a fallback, missing keys return undefined; wrong types throw PropertyError.
  * Duration returns bigint nanoseconds; numeric input means milliseconds.
  */
 export class Properties {
@@ -213,14 +213,17 @@ export class Properties {
             ? new PropertyValue(this.#values[name], this.path ? `${this.path}.${name}` : name)
             : undefined;
     }
-    string(name) {
-        return this.value(name)?.string();
+    string(name, defaultValue) {
+        const value = this.value(name);
+        return value === undefined ? defaultValue : value.string();
     }
-    bool(name) {
-        return this.value(name)?.bool();
+    bool(name, defaultValue) {
+        const value = this.value(name);
+        return value === undefined ? defaultValue : value.bool();
     }
-    int(name) {
-        return this.value(name)?.int();
+    int(name, defaultValue) {
+        const value = this.value(name);
+        return value === undefined ? defaultValue : value.int();
     }
     uint(name) {
         return this.value(name)?.uint();
@@ -255,8 +258,9 @@ export class Properties {
     float64(name) {
         return this.value(name)?.float64();
     }
-    duration(name) {
-        return this.value(name)?.duration();
+    duration(name, defaultValue) {
+        const value = this.value(name);
+        return value === undefined ? defaultValue : value.duration();
     }
     object(name) {
         return this.value(name)?.object();

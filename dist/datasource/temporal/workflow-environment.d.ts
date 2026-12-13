@@ -34,7 +34,8 @@ export declare class TemporalWorkflowEnvironment implements RuntimeEnvironment {
     });
     runtimeConfig(): RuntimeConfig;
     registerNodeConfigListener(listener: ConfigListener, _identity: ConfigListenerIdentity): void;
-    registerConfigListener(_listener: ConfigListener): void;
+    /** Accept shared makers; workflow history fixes config and there is no initial replay. */
+    registerConfigListener(listener: ConfigListener): void;
     serviceConfig(): ServiceConfig;
     registerStream(stream: RuntimeStream): void;
     registerStorage(storage: Storage): void;

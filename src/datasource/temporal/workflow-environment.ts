@@ -121,8 +121,15 @@ export class TemporalWorkflowEnvironment implements RuntimeEnvironment {
     this.registerConfigListener(listener);
   }
 
-  public registerConfigListener(_listener: ConfigListener): void {
-    throw new Error("Config reload is unavailable in a Temporal Workflow: its config is fixed by workflow history");
+  /** Accept shared makers; workflow history fixes config and there is no initial replay. */
+  public registerConfigListener(listener: ConfigListener): void {
+    if (typeof listener.verifyConfig !== "function" || typeof listener.applyConfig !== "function")
+      throw new TypeError("two-phase config listener required");
+    for (const callback of [listener.verifyConfig, listener.applyConfig]) {
+      if (callback.constructor.name === "AsyncFunction")
+        throw new TypeError("config listener must be synchronous");
+    }
+    // No process reload subscription, retained callback, or invocation in workflow code.
   }
 
   public serviceConfig(): ServiceConfig {
