@@ -18,7 +18,7 @@ import {
   type MessageContext,
   RuntimeConfig,
   RuntimeConfigStore,
-  ServiceEnvironment,
+  ServiceRuntimeEnvironment,
   ServiceStream,
   type StreamContext,
   type StreamConfig,
@@ -123,8 +123,8 @@ function canonicalConfig(
   };
 }
 
-function environment(metrics?: Metrics, tracing?: Tracing, httpPort?: number): ServiceEnvironment {
-  return new ServiceEnvironment(
+function environment(metrics?: Metrics, tracing?: Tracing, httpPort?: number): ServiceRuntimeEnvironment {
+  return new ServiceRuntimeEnvironment(
     new RuntimeConfigStore(new RuntimeConfig(canonicalConfig(httpPort))),
     1,
     undefined,
@@ -367,7 +367,7 @@ class CancellationHandler implements EndpointHandler<
 class PipelineResultStream extends ServiceStream implements TypedStreamConsumer<string> {
   readonly #result: ConsumedStream<string>;
 
-  public constructor(environment: ServiceEnvironment, result: ConsumedStream<string>) {
+  public constructor(environment: ServiceRuntimeEnvironment, result: ConsumedStream<string>) {
     super(downstreamConfig, environment);
     this.#result = result;
   }

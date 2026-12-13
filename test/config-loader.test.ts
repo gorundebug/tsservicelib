@@ -13,7 +13,7 @@ import {
   RuntimeConfig,
   RuntimeConfigLoader,
   RuntimeConfigStore,
-  ServiceEnvironment
+  ServiceRuntimeEnvironment
 } from "@gorundebug/tsservicelib/runtime";
 import { TestLog } from "@gorundebug/tsservicelib/runtime/testlog";
 import { TestMetrics } from "@gorundebug/tsservicelib/runtime/testmetrics";
@@ -56,7 +56,7 @@ await test("service config listeners observe accepted snapshots until stop", () 
   const next = new RuntimeConfig(config(1));
   const rejected = new RuntimeConfig(config(2));
   const store = new RuntimeConfigStore(initial);
-  const environment = new ServiceEnvironment(store, 1);
+  const environment = new ServiceRuntimeEnvironment(store, 1);
   environment.setConfigListenerContext(Context.background());
   const calls: string[] = [];
   environment.registerConfigListener((snapshot) => {
@@ -90,7 +90,7 @@ await test("service config listeners observe accepted snapshots until stop", () 
 await test("observer failures before startup do not reject an accepted config", async () => {
   const store = new RuntimeConfigStore(new RuntimeConfig(config(0)));
   const log = new TestLog();
-  const environment = new ServiceEnvironment(store, 1, undefined, undefined, undefined, log.defaultLogger());
+  const environment = new ServiceRuntimeEnvironment(store, 1, undefined, undefined, undefined, log.defaultLogger());
   const next = new RuntimeConfig(config(1));
   environment.registerConfigListener(() => { throw new Error("observer failure"); });
   assert.equal(await store.reload(async () => next), true);
@@ -243,3 +243,8 @@ await test("config loader publishes stable snapshots and retains the last valid 
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+// Compile-time boundary: business makers cannot read service/runtime configs.
+type BusinessEnvironment = import("../src/runtime/environment/runtime-environment.js").ServiceEnvironment;
+const hiddenConfiguration: Extract<keyof BusinessEnvironment, "serviceConfig" | "runtimeConfig"> extends never ? true : false = true;
+assert.equal(hiddenConfiguration, true);

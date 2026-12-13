@@ -13,7 +13,7 @@ class DirectCallerFactory {
         return new FunctionCaller(consumer);
     }
 }
-export class ServiceEnvironment {
+export class ServiceRuntimeEnvironment {
     #config;
     #configListeners = [];
     #unsubscribeConfigListeners;

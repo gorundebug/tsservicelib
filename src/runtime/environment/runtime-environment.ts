@@ -25,7 +25,7 @@ import {
   FunctionCaller,
   type Caller,
   type CallerFactory,
-  type Stream,
+  type RuntimeStream,
   type TypedStream,
   type TypedStreamConsumer
 } from "../stream.js";
@@ -47,21 +47,30 @@ export interface RuntimeGraphLink {
 export type JoinStorageFactory = <K>(
   storageType: JoinStorageType,
   config: JoinStorageConfig,
-  stream: Stream
+  stream: RuntimeStream
 ) => JoinStorage<K> | undefined;
 
-export interface RuntimeEnvironment {
+/** Business-facing environment: initial config comes from the maker. */
+export interface ServiceEnvironment {
+  serdeRegistry(): SerdeRegistry;
+  registerConfigListener(listener: ConfigListener): void;
+  log(): Logger;
+  metrics(): Metrics;
+  tracing(): Tracing | undefined;
+}
+
+export interface RuntimeEnvironment extends ServiceEnvironment {
   /** Optional deterministic wait adapter; does not wait for graph quiescence. */
   waitSubStreamResult?(result: Promise<void>): Promise<void>;
   registerConfigListener(listener: ConfigListener): void;
   runtimeConfig(): RuntimeConfig;
   serviceConfig(): ServiceConfig;
-  registerStream(stream: Stream): void;
+  registerStream(stream: RuntimeStream): void;
   registerStorage(storage: Storage): void;
   createKeyValueJoinStorage<K>(
     storageType: JoinStorageType,
     config: JoinStorageConfig,
-    stream: Stream
+    stream: RuntimeStream
   ): JoinStorage<K> | undefined;
   storages(): readonly Storage[];
   addDataSource(dataSource: DataSource): void;
@@ -79,10 +88,10 @@ export interface RuntimeEnvironment {
   registerHttpHandler(path: string, handler: HTTPHandler): void;
   httpServer(): ServiceHTTPServer;
   registerRuntimeBuildable(buildable: RuntimeBuildable): void;
-  streamById(id: number): Stream | undefined;
+  streamById(id: number): RuntimeStream | undefined;
   runtimeStreamIds(): ReadonlySet<number>;
   graphLinks(): readonly RuntimeGraphLink[];
-  runtimeStreams(): readonly Stream[];
+  runtimeStreams(): readonly RuntimeStream[];
   linkCallCount(from: number, to: number): number;
   buildRuntimeStreams(): Promise<void>;
   validateRuntimeTopology(): void;
@@ -95,8 +104,8 @@ export interface RuntimeEnvironment {
   streamErrorSerde<T>(streamId: number): StreamSerde<T>;
   taskPool(name: string): TaskPoolLike | undefined;
   priorityTaskPool(name: string): PriorityTaskPoolLike | undefined;
-  makeCaller<T>(source: Stream, consumer: TypedStreamConsumer<T>): Caller<T>;
-  makeLinkRecorder(source: Stream, consumer: Stream): (context: MessageContext) => void;
+  makeCaller<T>(source: RuntimeStream, consumer: TypedStreamConsumer<T>): Caller<T>;
+  makeLinkRecorder(source: RuntimeStream, consumer: RuntimeStream): (context: MessageContext) => void;
   delay(context: MessageContext, delayMs: number, execute: () => void | Promise<void>): void;
 }
 
@@ -105,12 +114,12 @@ export interface RuntimeBuildable {
 }
 
 class DirectCallerFactory implements CallerFactory {
-  public create<T>(_source: Stream, consumer: TypedStreamConsumer<T>): Caller<T> {
+  public create<T>(_source: RuntimeStream, consumer: TypedStreamConsumer<T>): Caller<T> {
     return new FunctionCaller(consumer);
   }
 }
 
-export class ServiceEnvironment<
+export class ServiceRuntimeEnvironment<
   T extends CanonicalConfig = CanonicalConfig
 > implements RuntimeEnvironment {
   readonly #config: RuntimeConfigStore<T>;
@@ -121,7 +130,7 @@ export class ServiceEnvironment<
   readonly #pendingConfigListenerErrors: Error[] = [];
   readonly #serviceId: number;
   readonly #callerFactory: CallerFactory;
-  readonly #streams = new Map<number, Stream>();
+  readonly #streams = new Map<number, RuntimeStream>();
   readonly #dataSources = new Map<number, DataSource>();
   readonly #dataSinks = new Map<number, DataSink>();
   readonly #managedDataConnectors = new Map<number, ManagedDataConnector>();
@@ -239,14 +248,14 @@ export class ServiceEnvironment<
     return config;
   }
 
-  public registerStream(stream: Stream): void {
+  public registerStream(stream: RuntimeStream): void {
     if (this.#streams.has(stream.id)) {
       throw new Error(`duplicate runtime stream id ${String(stream.id)}`);
     }
     this.#streams.set(stream.id, stream);
   }
 
-  public streamById(id: number): Stream | undefined {
+  public streamById(id: number): RuntimeStream | undefined {
     return this.#streams.get(id);
   }
 
@@ -267,7 +276,7 @@ export class ServiceEnvironment<
     return links.sort((left, right) => left.from - right.from || left.to - right.to);
   }
 
-  public runtimeStreams(): readonly Stream[] {
+  public runtimeStreams(): readonly RuntimeStream[] {
     return [...this.#streams.values()];
   }
 
@@ -314,7 +323,7 @@ export class ServiceEnvironment<
   public createKeyValueJoinStorage<K>(
     storageType: JoinStorageType,
     config: JoinStorageConfig,
-    stream: Stream
+    stream: RuntimeStream
   ): JoinStorage<K> | undefined {
     return this.#joinStorageFactory?.<K>(storageType, config, stream);
   }
@@ -399,7 +408,7 @@ export class ServiceEnvironment<
     return [...this.#buildables];
   }
 
-  public makeCaller<T>(source: Stream, consumer: TypedStreamConsumer<T>): Caller<T> {
+  public makeCaller<T>(source: RuntimeStream, consumer: TypedStreamConsumer<T>): Caller<T> {
     const caller = this.#callerFactory.create(source, consumer);
     const recordCall = this.makeLinkRecorder(source, consumer);
     if (this.#tracing === undefined) {
@@ -425,7 +434,7 @@ export class ServiceEnvironment<
     );
   }
 
-  public makeLinkRecorder(source: Stream, consumer: Stream): (context: MessageContext) => void {
+  public makeLinkRecorder(source: RuntimeStream, consumer: RuntimeStream): (context: MessageContext) => void {
     const key = graphLinkKey(source.id, consumer.id);
     const grouping = this.runtimeConfig().streamById(consumer.id);
     const statistics: LinkCallStatistics = { count: 0 };
@@ -527,7 +536,7 @@ class InstrumentedCaller<T> implements Caller<T> {
   }
 }
 
-function isTypedStream<T>(stream: Stream): stream is TypedStream<T> {
+function isTypedStream<T>(stream: RuntimeStream): stream is TypedStream<T> {
   return "consumers" in stream && typeof stream.consumers === "function";
 }
 

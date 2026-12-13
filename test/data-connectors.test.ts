@@ -17,7 +17,7 @@ import {
   PrometheusMetricsEngine,
   RuntimeConfig,
   RuntimeConfigStore,
-  ServiceEnvironment,
+  ServiceRuntimeEnvironment,
   ServiceStream,
   stringSerdeType,
   type InputStreamConfig,
@@ -145,7 +145,7 @@ function config(sourceImplementation = "http"): CanonicalConfig {
 }
 
 class TestDataSource extends InputDataSource {
-  public constructor(id: number, environment: ServiceEnvironment) {
+  public constructor(id: number, environment: ServiceRuntimeEnvironment) {
     super(id, environment);
   }
 
@@ -159,7 +159,7 @@ class TestDataSource extends InputDataSource {
 }
 
 class TestDataSink extends OutputDataSink {
-  public constructor(id: number, environment: ServiceEnvironment) {
+  public constructor(id: number, environment: ServiceRuntimeEnvironment) {
     super(id, environment);
   }
 
@@ -183,7 +183,7 @@ class RecordingStream extends ServiceStream implements TypedStreamConsumer<strin
 
 await test("connector and endpoint identities are stable while reloadable config stays live", async () => {
   const store = new RuntimeConfigStore(new RuntimeConfig(config()));
-  const environment = new ServiceEnvironment(store, 1);
+  const environment = new ServiceRuntimeEnvironment(store, 1);
   const source = new TestDataSource(10, environment);
   const sink = new TestDataSink(20, environment);
   const sourceEndpoint = new DataSourceEndpoint(source, 100);
@@ -211,7 +211,7 @@ await test("connector and endpoint identities are stable while reloadable config
 });
 
 await test("endpoints reject ownership by the wrong connector", () => {
-  const environment = new ServiceEnvironment(
+  const environment = new ServiceRuntimeEnvironment(
     new RuntimeConfigStore(new RuntimeConfig(config())),
     1
   );
@@ -223,7 +223,7 @@ await test("endpoints reject ownership by the wrong connector", () => {
 });
 
 await test("endpoint consumers retain the canonical typed stream boundaries", async () => {
-  const environment = new ServiceEnvironment(
+  const environment = new ServiceRuntimeEnvironment(
     new RuntimeConfigStore(new RuntimeConfig(config())),
     1
   );
@@ -279,7 +279,7 @@ await test("gRPC endpoint metrics carry the canonical protocol label", () => {
     }))
   };
   const metrics = new TestMetrics();
-  const environment = new ServiceEnvironment(
+  const environment = new ServiceRuntimeEnvironment(
     new RuntimeConfigStore(new RuntimeConfig(grpcConfig)),
     1,
     undefined,
@@ -311,7 +311,7 @@ await test("gRPC endpoint metrics carry the canonical protocol label", () => {
 
 await test("data source lifecycle gauges exist before the first request", async () => {
   const metrics = new PrometheusMetrics();
-  const environment = new ServiceEnvironment(
+  const environment = new ServiceRuntimeEnvironment(
     new RuntimeConfigStore(new RuntimeConfig(config())),
     1,
     undefined,

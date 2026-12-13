@@ -5,7 +5,7 @@ import { RuntimeDataConnector, type DataConnector, type Endpoint } from "./data-
 import { type Logger } from "./environment/log.js";
 import type { RuntimeEnvironment } from "./environment/runtime-environment.js";
 import type { Lifecycle } from "./lifecycle.js";
-import type { Completion, Consumer, TypedConsumedStream, TypedStream, TypedStreamConsumer } from "./stream.js";
+import type { Completion, Consumer, TypedConsumedStream, TypedStream, TypedSerializedStream, TypedStreamConsumer } from "./stream.js";
 /** Runtime boundary implemented structurally by the Input operator. */
 export interface TypedInputStream<T, R, E> extends TypedStream<T>, TypedStreamConsumer<T> {
     endpointId(): number;
@@ -21,10 +21,10 @@ export declare function applyDataSourceEndpointTracing(context: MessageContext, 
 /** Common typed collector context passed to datasource endpoint handlers. */
 export declare class StreamContext<T, R, E> {
     #private;
-    readonly stream: TypedStream<T>;
-    readonly resultStream: TypedStream<R> | undefined;
+    readonly stream: TypedSerializedStream<T>;
+    readonly resultStream: TypedSerializedStream<R> | undefined;
     readonly logger: Logger;
-    constructor(stream: TypedStream<T>, resultStream: TypedStream<R> | undefined, logger: Logger, collector: Collector<T>, errorCollector: Collector<E>);
+    constructor(stream: TypedSerializedStream<T>, resultStream: TypedSerializedStream<R> | undefined, logger: Logger, collector: Collector<T>, errorCollector: Collector<E>);
     collect(context: MessageContext, value: T): Completion;
     errorCollect(context: MessageContext, value: E): Completion;
 }

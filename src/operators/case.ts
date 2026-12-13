@@ -5,10 +5,10 @@ import type {
   RuntimeBuildable,
   RuntimeEnvironment
 } from "../runtime/environment/runtime-environment.js";
-import type { Completion, Stream, TypedStream, TypedStreamConsumer } from "../runtime/stream.js";
+import type { Completion, Stream, RuntimeStream, TypedStream, TypedStreamConsumer } from "../runtime/stream.js";
 import type { BuildSwitchFunction, When } from "./functions.js";
 
-interface WhenBranch<T> extends Stream, When {
+interface WhenBranch<T> extends RuntimeStream, When {
   consumeCase(context: MessageContext, value: T): Completion;
 }
 
@@ -96,7 +96,7 @@ export class CaseStream<T>
     this.#selector = this.#buildSwitch.buildSwitch(this, this.#whenStreams);
   }
 
-  public override consumers(): readonly Stream[] {
+  public override consumers(): readonly RuntimeStream[] {
     return this.#whenStreams;
   }
 

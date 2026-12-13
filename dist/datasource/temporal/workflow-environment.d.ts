@@ -15,7 +15,7 @@ import type { StreamSerde } from "../../runtime/serde/serde.js";
 import type { ServiceHTTPServer, HTTPHandler } from "../../runtime/service-http-server.js";
 import type { Storage } from "../../runtime/store/index.js";
 import { type JoinStorage, type JoinStorageConfig } from "../../runtime/store/join-storage.js";
-import type { Caller, Stream, TypedStreamConsumer } from "../../runtime/stream.js";
+import type { Caller, RuntimeStream, TypedStreamConsumer } from "../../runtime/stream.js";
 /**
  * Workflow-isolate implementation of the ordinary graph environment.
  *
@@ -35,9 +35,9 @@ export declare class TemporalWorkflowEnvironment implements RuntimeEnvironment {
     runtimeConfig(): RuntimeConfig;
     registerConfigListener(_listener: ConfigListener): void;
     serviceConfig(): ServiceConfig;
-    registerStream(stream: Stream): void;
+    registerStream(stream: RuntimeStream): void;
     registerStorage(storage: Storage): void;
-    createKeyValueJoinStorage<K>(storageType: JoinStorageType, config: JoinStorageConfig, stream: Stream): JoinStorage<K>;
+    createKeyValueJoinStorage<K>(storageType: JoinStorageType, config: JoinStorageConfig, stream: RuntimeStream): JoinStorage<K>;
     storages(): readonly Storage[];
     addDataSource(dataSource: DataSource): void;
     dataSourceById(id: number): DataSource | undefined;
@@ -54,10 +54,10 @@ export declare class TemporalWorkflowEnvironment implements RuntimeEnvironment {
     registerHttpHandler(path: string, handler: HTTPHandler): void;
     httpServer(): ServiceHTTPServer;
     registerRuntimeBuildable(buildable: RuntimeBuildable): void;
-    streamById(id: number): Stream | undefined;
+    streamById(id: number): RuntimeStream | undefined;
     runtimeStreamIds(): ReadonlySet<number>;
     graphLinks(): readonly RuntimeGraphLink[];
-    runtimeStreams(): readonly Stream[];
+    runtimeStreams(): readonly RuntimeStream[];
     linkCallCount(from: number, to: number): number;
     buildRuntimeStreams(): Promise<void>;
     validateRuntimeTopology(): void;
@@ -69,8 +69,8 @@ export declare class TemporalWorkflowEnvironment implements RuntimeEnvironment {
     streamErrorSerde<T>(streamId: number): StreamSerde<T>;
     taskPool(name: string): TaskPoolLike | undefined;
     priorityTaskPool(name: string): PriorityTaskPoolLike | undefined;
-    makeCaller<T>(source: Stream, consumer: TypedStreamConsumer<T>): Caller<T>;
-    makeLinkRecorder(source: Stream, consumer: Stream): (context: MessageContext) => void;
+    makeCaller<T>(source: RuntimeStream, consumer: TypedStreamConsumer<T>): Caller<T>;
+    makeLinkRecorder(source: RuntimeStream, consumer: RuntimeStream): (context: MessageContext) => void;
     delay(context: MessageContext, delayMs: number, execute: () => void | Promise<void>): void;
     start(context: Context): Promise<void>;
     finish(context: Context): Promise<void>;

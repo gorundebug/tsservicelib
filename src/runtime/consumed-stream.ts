@@ -7,7 +7,7 @@ import {
   ServiceStream,
   type Caller,
   type Completion,
-  type Stream,
+  type RuntimeStream,
   type TypedStream,
   type TypedStreamConsumer
 } from "./stream.js";
@@ -34,7 +34,7 @@ export class ConsumedStream<T> extends ServiceStream implements TypedStream<T>, 
     return this.#consumer;
   }
 
-  public consumers(): readonly Stream[] {
+  public consumers(): readonly RuntimeStream[] {
     return this.#consumer === undefined ? [] : [this.#consumer];
   }
 

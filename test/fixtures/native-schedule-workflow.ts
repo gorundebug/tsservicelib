@@ -60,7 +60,7 @@ export async function nativeScheduleWorkflow(
     input.setSource(result);
     const metadata = (sc: StreamContext<string, string, string>): void => {
       check(sc.stream === input, "callback lost actual graph input");
-      check(sc.stream.config().properties["requestBudgetMs"] === 1000, "lost Properties");
+      check(inputConfig.properties["requestBudgetMs"] === 1000, "lost Properties");
       check(sc.logger === environment.log(), "callback lost logger");
     };
     const handler: ScheduleEndpointFunction<number, string, string, string> = {

@@ -11,7 +11,7 @@ import {
   RuntimeConfig,
   RuntimeConfigStore,
   RuntimeTaskRegistry,
-  ServiceEnvironment,
+  ServiceRuntimeEnvironment,
   SpanStatusCode,
   TaskPool,
   boolAttribute,
@@ -210,7 +210,7 @@ await test("sampled stream links record their resolved pooled call semantics", a
     priorityTaskPools: priorityPools,
     tasks: runtimeTasks
   });
-  const environment = new ServiceEnvironment(
+  const environment = new ServiceRuntimeEnvironment(
     store,
     1,
     callerFactory,

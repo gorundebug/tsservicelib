@@ -7,7 +7,7 @@ import {
   type StreamConfig
 } from "../config/index.js";
 import type { RuntimeEnvironment } from "../environment/index.js";
-import type { Stream, TypedStream } from "../stream.js";
+import type { RuntimeStream, TypedStream } from "../stream.js";
 
 export interface StatusNode {
   readonly id: number;
@@ -125,7 +125,7 @@ function imageUri(icon: string, color: string, round: boolean, selected: boolean
   return `data:image/svg+xml;charset=utf-8,${escapeSvg(svg)}`;
 }
 
-function isTypedStream(stream: Stream): stream is TypedStream<unknown> {
+function isTypedStream(stream: RuntimeStream): stream is TypedStream<unknown> {
   return "consumers" in stream && typeof stream.consumers === "function";
 }
 
@@ -163,7 +163,7 @@ function endpointIcon(environment: RuntimeEnvironment, config: StreamConfig): st
   return icons.activity;
 }
 
-function makeNode(environment: RuntimeEnvironment, stream: Stream): StatusNode {
+function makeNode(environment: RuntimeEnvironment, stream: RuntimeStream): StatusNode {
   const config = stream.config();
   const service = statusService(environment, config);
   const api = isApi(environment, config);
@@ -190,7 +190,7 @@ function makeNode(environment: RuntimeEnvironment, stream: Stream): StatusNode {
   };
 }
 
-function makeErrorNode(environment: RuntimeEnvironment, owner: Stream, error: Stream): StatusNode {
+function makeErrorNode(environment: RuntimeEnvironment, owner: RuntimeStream, error: RuntimeStream): StatusNode {
   const service = statusService(environment, owner.config());
   return {
     id: error.id,
@@ -214,8 +214,8 @@ function cleanTypeName(value: string): string {
 
 function makeEdge(
   environment: RuntimeEnvironment,
-  from: Stream,
-  to: Stream,
+  from: RuntimeStream,
+  to: RuntimeStream,
   typeName: string,
   color: string
 ): StatusEdge {
@@ -237,7 +237,7 @@ function makeEdge(
 
 export function makeStatusNetworkData(environment: RuntimeEnvironment): StatusNetworkData {
   const streams = environment.runtimeStreams();
-  const normal: Stream[] = [];
+  const normal: RuntimeStream[] = [];
   const errors = new Map<number, TypedStream<unknown>>();
   for (const stream of streams) {
     if (stream.id >= 0) normal.push(stream);

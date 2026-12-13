@@ -3,7 +3,7 @@ import type { StreamConfig } from "../runtime/config/types.js";
 import type { MessageContext } from "../runtime/context.js";
 import type { RuntimeEnvironment } from "../runtime/environment/runtime-environment.js";
 import type { StreamSerde } from "../runtime/serde/serde.js";
-import type { Completion, Stream, TypedStreamConsumer } from "../runtime/stream.js";
+import type { Completion, RuntimeStream, TypedStreamConsumer } from "../runtime/stream.js";
 
 export class ErrorStream<T> extends ConsumedStream<T> implements TypedStreamConsumer<T> {
   readonly #recordOwnerCall: (context: MessageContext) => void;
@@ -12,7 +12,7 @@ export class ErrorStream<T> extends ConsumedStream<T> implements TypedStreamCons
     config: StreamConfig,
     environment: RuntimeEnvironment,
     serde: StreamSerde<T>,
-    owner: Stream
+    owner: RuntimeStream
   ) {
     super(config, environment, serde);
     environment.registerStream(this);

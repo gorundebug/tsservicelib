@@ -27,7 +27,7 @@ import {
   errorSerdeType,
   RuntimeConfig,
   RuntimeConfigStore,
-  ServiceEnvironment,
+  ServiceRuntimeEnvironment,
   ServiceStream,
   type SinkStreamConfig,
   type StreamConfig,
@@ -258,7 +258,7 @@ function makeSinkHarness(
   metrics?: Metrics,
   tracing?: Tracing
 ): SinkHarness {
-  const environment = new ServiceEnvironment(
+  const environment = new ServiceRuntimeEnvironment(
     new RuntimeConfigStore(new RuntimeConfig(canonicalConfig())),
     1,
     undefined,
@@ -358,7 +358,7 @@ await test("Node HTTP sink reuses keep-alive connections and preserves transport
     connections += 1;
   });
   await listen(server);
-  const environment = new ServiceEnvironment(
+  const environment = new ServiceRuntimeEnvironment(
     new RuntimeConfigStore(new RuntimeConfig(canonicalConfig())),
     1
   );

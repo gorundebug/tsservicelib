@@ -17,6 +17,7 @@ export * from "./environment/metrics/noop.js";
 export type {
   RuntimeBuildable,
   RuntimeEnvironment,
+  ServiceEnvironment,
   RuntimeGraphLink
 } from "./environment/runtime-environment.js";
 export * from "./environment/tracing/tracing.js";

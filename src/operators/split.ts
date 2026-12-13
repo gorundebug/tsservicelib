@@ -9,7 +9,7 @@ import type { StreamSerde } from "../runtime/serde/serde.js";
 import type {
   Caller,
   Completion,
-  Stream,
+  RuntimeStream,
   TypedStream,
   TypedStreamConsumer
 } from "../runtime/stream.js";
@@ -57,7 +57,7 @@ class SplitLink<T> implements TypedStream<T> {
     return this.#consumer;
   }
 
-  public consumers(): readonly Stream[] {
+  public consumers(): readonly RuntimeStream[] {
     return this.#consumer === undefined ? [] : [this.#consumer];
   }
 
@@ -112,7 +112,7 @@ export class SplitStream<T>
     );
   }
 
-  public override consumers(): readonly Stream[] {
+  public override consumers(): readonly RuntimeStream[] {
     return this.#links.map((link, index) => {
       const consumer = link.consumer();
       if (consumer === undefined) {

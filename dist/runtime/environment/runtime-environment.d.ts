@@ -8,7 +8,7 @@ import { DelayPool, type PriorityTaskPool, type PriorityTaskPoolLike, type TaskP
 import type { JoinStorage, JoinStorageConfig, Storage } from "../store/index.js";
 import { ServiceHTTPServer, type HTTPHandler } from "../service-http-server.js";
 import { type SerdeRegistry, type SerdeType, type StreamSerde } from "../serde/index.js";
-import { type Caller, type CallerFactory, type Stream, type TypedStreamConsumer } from "../stream.js";
+import { type Caller, type CallerFactory, type RuntimeStream, type TypedStreamConsumer } from "../stream.js";
 import { type Logger } from "./log.js";
 import { type Metrics } from "./metrics/index.js";
 import type { Tracing } from "./tracing/index.js";
@@ -18,16 +18,24 @@ export interface RuntimeGraphLink {
     readonly from: number;
     readonly to: number;
 }
-export type JoinStorageFactory = <K>(storageType: JoinStorageType, config: JoinStorageConfig, stream: Stream) => JoinStorage<K> | undefined;
-export interface RuntimeEnvironment {
+export type JoinStorageFactory = <K>(storageType: JoinStorageType, config: JoinStorageConfig, stream: RuntimeStream) => JoinStorage<K> | undefined;
+/** Business-facing environment: initial config comes from the maker. */
+export interface ServiceEnvironment {
+    serdeRegistry(): SerdeRegistry;
+    registerConfigListener(listener: ConfigListener): void;
+    log(): Logger;
+    metrics(): Metrics;
+    tracing(): Tracing | undefined;
+}
+export interface RuntimeEnvironment extends ServiceEnvironment {
     /** Optional deterministic wait adapter; does not wait for graph quiescence. */
     waitSubStreamResult?(result: Promise<void>): Promise<void>;
     registerConfigListener(listener: ConfigListener): void;
     runtimeConfig(): RuntimeConfig;
     serviceConfig(): ServiceConfig;
-    registerStream(stream: Stream): void;
+    registerStream(stream: RuntimeStream): void;
     registerStorage(storage: Storage): void;
-    createKeyValueJoinStorage<K>(storageType: JoinStorageType, config: JoinStorageConfig, stream: Stream): JoinStorage<K> | undefined;
+    createKeyValueJoinStorage<K>(storageType: JoinStorageType, config: JoinStorageConfig, stream: RuntimeStream): JoinStorage<K> | undefined;
     storages(): readonly Storage[];
     addDataSource(dataSource: DataSource): void;
     dataSourceById(id: number): DataSource | undefined;
@@ -44,10 +52,10 @@ export interface RuntimeEnvironment {
     registerHttpHandler(path: string, handler: HTTPHandler): void;
     httpServer(): ServiceHTTPServer;
     registerRuntimeBuildable(buildable: RuntimeBuildable): void;
-    streamById(id: number): Stream | undefined;
+    streamById(id: number): RuntimeStream | undefined;
     runtimeStreamIds(): ReadonlySet<number>;
     graphLinks(): readonly RuntimeGraphLink[];
-    runtimeStreams(): readonly Stream[];
+    runtimeStreams(): readonly RuntimeStream[];
     linkCallCount(from: number, to: number): number;
     buildRuntimeStreams(): Promise<void>;
     validateRuntimeTopology(): void;
@@ -59,14 +67,14 @@ export interface RuntimeEnvironment {
     streamErrorSerde<T>(streamId: number): StreamSerde<T>;
     taskPool(name: string): TaskPoolLike | undefined;
     priorityTaskPool(name: string): PriorityTaskPoolLike | undefined;
-    makeCaller<T>(source: Stream, consumer: TypedStreamConsumer<T>): Caller<T>;
-    makeLinkRecorder(source: Stream, consumer: Stream): (context: MessageContext) => void;
+    makeCaller<T>(source: RuntimeStream, consumer: TypedStreamConsumer<T>): Caller<T>;
+    makeLinkRecorder(source: RuntimeStream, consumer: RuntimeStream): (context: MessageContext) => void;
     delay(context: MessageContext, delayMs: number, execute: () => void | Promise<void>): void;
 }
 export interface RuntimeBuildable {
     build(): void | Promise<void>;
 }
-export declare class ServiceEnvironment<T extends CanonicalConfig = CanonicalConfig> implements RuntimeEnvironment {
+export declare class ServiceRuntimeEnvironment<T extends CanonicalConfig = CanonicalConfig> implements RuntimeEnvironment {
     #private;
     constructor(config: RuntimeConfigStore<T>, serviceId: number, callerFactory?: CallerFactory, delayPool?: DelayPool, serdeRegistry?: SerdeRegistry, logger?: Logger, metrics?: Metrics, tracing?: Tracing, taskPools?: ReadonlyMap<string, TaskPool>, priorityTaskPools?: ReadonlyMap<string, PriorityTaskPool>, joinStorageFactory?: JoinStorageFactory);
     /** Observe future snapshots; no initial replay or manual unsubscribe. */
@@ -80,16 +88,16 @@ export declare class ServiceEnvironment<T extends CanonicalConfig = CanonicalCon
     taskPool(name: string): TaskPool | undefined;
     priorityTaskPool(name: string): PriorityTaskPool | undefined;
     serviceConfig(): ServiceConfig;
-    registerStream(stream: Stream): void;
-    streamById(id: number): Stream | undefined;
+    registerStream(stream: RuntimeStream): void;
+    streamById(id: number): RuntimeStream | undefined;
     runtimeStreamIds(): ReadonlySet<number>;
     graphLinks(): readonly RuntimeGraphLink[];
-    runtimeStreams(): readonly Stream[];
+    runtimeStreams(): readonly RuntimeStream[];
     linkCallCount(from: number, to: number): number;
     buildRuntimeStreams(): Promise<void>;
     validateRuntimeTopology(): void;
     registerStorage(storage: Storage): void;
-    createKeyValueJoinStorage<K>(storageType: JoinStorageType, config: JoinStorageConfig, stream: Stream): JoinStorage<K> | undefined;
+    createKeyValueJoinStorage<K>(storageType: JoinStorageType, config: JoinStorageConfig, stream: RuntimeStream): JoinStorage<K> | undefined;
     addDataSource(dataSource: DataSource): void;
     dataSourceById(id: number): DataSource | undefined;
     dataSources(): readonly DataSource[];
@@ -109,8 +117,8 @@ export declare class ServiceEnvironment<T extends CanonicalConfig = CanonicalCon
     storages(): readonly Storage[];
     registerRuntimeBuildable(buildable: RuntimeBuildable): void;
     buildables(): readonly RuntimeBuildable[];
-    makeCaller<T>(source: Stream, consumer: TypedStreamConsumer<T>): Caller<T>;
-    makeLinkRecorder(source: Stream, consumer: Stream): (context: MessageContext) => void;
+    makeCaller<T>(source: RuntimeStream, consumer: TypedStreamConsumer<T>): Caller<T>;
+    makeLinkRecorder(source: RuntimeStream, consumer: RuntimeStream): (context: MessageContext) => void;
     serdeRegistry(): SerdeRegistry;
     serde<T>(type: SerdeType<T>): StreamSerde<T>;
     serdeByName<T>(name: string): StreamSerde<T>;

@@ -2,7 +2,7 @@ import { RuntimeStoppedError, reportUnhandledTaskError } from "./errors.js";
 import { RuntimeConfigLoader } from "./config/index.js";
 import { err, NoopLogsEngine, noopLogger, NoopMetricsEngine, PrometheusMetricsEngine } from "./environment/index.js";
 import { errorFromUnknown } from "./errors.js";
-import { ServiceEnvironment } from "./environment/runtime-environment.js";
+import { ServiceRuntimeEnvironment } from "./environment/runtime-environment.js";
 import { RuntimeCallerFactory } from "./caller-factory.js";
 import { JsonLogsEngine } from "./logging/index.js";
 import { DelayPool, PriorityTaskPool, TaskPool } from "./pool/index.js";
@@ -65,7 +65,7 @@ export class ServiceApp {
                 priorityTaskPools: pools.priority,
                 tasks
             });
-        this.#environment = new ServiceEnvironment(config, serviceId, callerFactory, this.#delayPool, options.serdeRegistry ?? makeDefaultSerdeRegistry(), logger, this.#metricsEngine.metrics(), tracing, pools.task, pools.priority, options.joinStorageFactory);
+        this.#environment = new ServiceRuntimeEnvironment(config, serviceId, callerFactory, this.#delayPool, options.serdeRegistry ?? makeDefaultSerdeRegistry(), logger, this.#metricsEngine.metrics(), tracing, pools.task, pools.priority, options.joinStorageFactory);
         this.#removeConfigValidation = config.validate((next) => {
             validateRuntimePools(next, pools);
         });

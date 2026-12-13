@@ -14,7 +14,7 @@ export * from "./durable-call-context.js";
 export * from "./environment/log.js";
 export * from "./environment/metrics/metrics.js";
 export * from "./environment/metrics/noop.js";
-export type { RuntimeBuildable, RuntimeEnvironment, RuntimeGraphLink } from "./environment/runtime-environment.js";
+export type { RuntimeBuildable, RuntimeEnvironment, ServiceEnvironment, RuntimeGraphLink } from "./environment/runtime-environment.js";
 export * from "./environment/tracing/tracing.js";
 export * from "./errors.js";
 export * from "./lifecycle.js";

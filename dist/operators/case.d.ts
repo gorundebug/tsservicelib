@@ -2,9 +2,9 @@ import { ConsumedStream } from "../runtime/consumed-stream.js";
 import type { CaseStreamConfig, WhenStreamConfig } from "../runtime/config/types.js";
 import type { MessageContext } from "../runtime/context.js";
 import type { RuntimeBuildable } from "../runtime/environment/runtime-environment.js";
-import type { Completion, Stream, TypedStream, TypedStreamConsumer } from "../runtime/stream.js";
+import type { Completion, Stream, RuntimeStream, TypedStream, TypedStreamConsumer } from "../runtime/stream.js";
 import type { BuildSwitchFunction, When } from "./functions.js";
-interface WhenBranch<T> extends Stream, When {
+interface WhenBranch<T> extends RuntimeStream, When {
     consumeCase(context: MessageContext, value: T): Completion;
 }
 export declare class WhenStream<T, R> extends ConsumedStream<R> implements WhenBranch<T>, TypedStreamConsumer<R> {
@@ -23,7 +23,7 @@ export declare class CaseStream<T> extends ConsumedStream<T> implements TypedStr
     constructor(config: CaseStreamConfig, source: TypedStream<T>, buildSwitch: BuildSwitchFunction<T>);
     addStream<R>(config: WhenStreamConfig): WhenStream<T, R>;
     build(): void;
-    consumers(): readonly Stream[];
+    consumers(): readonly RuntimeStream[];
     consume(context: MessageContext, value: T): Completion;
     functionImplementation(): BuildSwitchFunction<T>;
     private consumeCase;

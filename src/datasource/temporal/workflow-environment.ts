@@ -37,7 +37,7 @@ import {
   type JoinStorage,
   type JoinStorageConfig
 } from "../../runtime/store/join-storage.js";
-import type { Caller, Stream, TypedStream, TypedStreamConsumer } from "../../runtime/stream.js";
+import type { Caller, RuntimeStream, TypedStream, TypedStreamConsumer } from "../../runtime/stream.js";
 import { RuntimeTaskRegistry } from "../../runtime/task-registry.js";
 import { WorkflowPriorityTaskPool, WorkflowTaskPool } from "./workflow-pool.js";
 import { WorkflowMetrics, WorkflowTracing, workflowLogger } from "./workflow-telemetry.js";
@@ -53,7 +53,7 @@ export class TemporalWorkflowEnvironment implements RuntimeEnvironment {
   readonly #config: RuntimeConfig;
   readonly #serviceId: number;
   readonly #serdeRegistry: SerdeRegistry;
-  readonly #streams = new Map<number, Stream>();
+  readonly #streams = new Map<number, RuntimeStream>();
   readonly #dataSources = new Map<number, DataSource>();
   readonly #dataSinks = new Map<number, DataSink>();
   readonly #connectors = new Map<number, ManagedDataConnector>();
@@ -127,7 +127,7 @@ export class TemporalWorkflowEnvironment implements RuntimeEnvironment {
     return config;
   }
 
-  public registerStream(stream: Stream): void {
+  public registerStream(stream: RuntimeStream): void {
     if (this.#streams.has(stream.id))
       throw new Error(`duplicate runtime stream id ${String(stream.id)}`);
     this.#streams.set(stream.id, stream);
@@ -141,7 +141,7 @@ export class TemporalWorkflowEnvironment implements RuntimeEnvironment {
   public createKeyValueJoinStorage<K>(
     storageType: JoinStorageType,
     config: JoinStorageConfig,
-    stream: Stream
+    stream: RuntimeStream
   ): JoinStorage<K> {
     void stream;
     return makeJoinStorage(storageType, this, config);
@@ -218,7 +218,7 @@ export class TemporalWorkflowEnvironment implements RuntimeEnvironment {
     this.#buildables.add(buildable);
   }
 
-  public streamById(id: number): Stream | undefined {
+  public streamById(id: number): RuntimeStream | undefined {
     return this.#streams.get(id);
   }
 
@@ -235,7 +235,7 @@ export class TemporalWorkflowEnvironment implements RuntimeEnvironment {
     return links.sort((left, right) => left.from - right.from || left.to - right.to);
   }
 
-  public runtimeStreams(): readonly Stream[] {
+  public runtimeStreams(): readonly RuntimeStream[] {
     return [...this.#streams.values()];
   }
 
@@ -302,7 +302,7 @@ export class TemporalWorkflowEnvironment implements RuntimeEnvironment {
     return this.#priorityTaskPools.get(name);
   }
 
-  public makeCaller<T>(source: Stream, consumer: TypedStreamConsumer<T>): Caller<T> {
+  public makeCaller<T>(source: RuntimeStream, consumer: TypedStreamConsumer<T>): Caller<T> {
     const caller = this.#callerFactory.create(source, consumer);
     const recordCall = this.makeLinkRecorder(source, consumer);
     if (this.#tracing === undefined || !this.#tracing.enabled()) {
@@ -328,7 +328,7 @@ export class TemporalWorkflowEnvironment implements RuntimeEnvironment {
     );
   }
 
-  public makeLinkRecorder(source: Stream, consumer: Stream): (context: MessageContext) => void {
+  public makeLinkRecorder(source: RuntimeStream, consumer: RuntimeStream): (context: MessageContext) => void {
     const key = graphLinkKey(source.id, consumer.id);
     const grouping = this.runtimeConfig().streamById(consumer.id);
     const counter = this.#metrics.enabled()
@@ -532,7 +532,7 @@ class WorkflowInstrumentedCaller<T> implements Caller<T> {
   }
 }
 
-function isTypedStream<T>(stream: Stream): stream is TypedStream<T> {
+function isTypedStream<T>(stream: RuntimeStream): stream is TypedStream<T> {
   return "consumers" in stream && typeof stream.consumers === "function";
 }
 

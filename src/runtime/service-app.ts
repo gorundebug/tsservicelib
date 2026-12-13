@@ -20,7 +20,7 @@ import {
   type TracingEngine
 } from "./environment/index.js";
 import { errorFromUnknown } from "./errors.js";
-import { ServiceEnvironment, type JoinStorageFactory } from "./environment/runtime-environment.js";
+import { ServiceRuntimeEnvironment, type JoinStorageFactory } from "./environment/runtime-environment.js";
 import { RuntimeCallerFactory } from "./caller-factory.js";
 import type { Lifecycle } from "./lifecycle.js";
 import { JsonLogsEngine } from "./logging/index.js";
@@ -47,7 +47,7 @@ export interface ServiceAppOptions<T extends CanonicalConfig = CanonicalConfig> 
 
 /** Owns one generated service runtime and its canonical component lifecycle. */
 export class ServiceApp<T extends CanonicalConfig = CanonicalConfig> {
-  readonly #environment: ServiceEnvironment<T>;
+  readonly #environment: ServiceRuntimeEnvironment<T>;
   readonly #runtime: ServiceRuntime;
   readonly #delayPool: DelayPool;
   readonly #metricsEngine: ServiceMetricsEngine;
@@ -110,7 +110,7 @@ export class ServiceApp<T extends CanonicalConfig = CanonicalConfig> {
         priorityTaskPools: pools.priority,
         tasks
       });
-    this.#environment = new ServiceEnvironment(
+    this.#environment = new ServiceRuntimeEnvironment(
       config,
       serviceId,
       callerFactory,
@@ -152,7 +152,7 @@ export class ServiceApp<T extends CanonicalConfig = CanonicalConfig> {
     }
   }
 
-  public environment(): ServiceEnvironment<T> {
+  public environment(): ServiceRuntimeEnvironment<T> {
     return this.#environment;
   }
 

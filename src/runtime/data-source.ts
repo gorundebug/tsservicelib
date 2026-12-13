@@ -19,6 +19,7 @@ import type {
   Consumer,
   TypedConsumedStream,
   TypedStream,
+  TypedSerializedStream,
   TypedStreamConsumer
 } from "./stream.js";
 
@@ -47,15 +48,15 @@ export function applyDataSourceEndpointTracing(
 
 /** Common typed collector context passed to datasource endpoint handlers. */
 export class StreamContext<T, R, E> {
-  public readonly stream: TypedStream<T>;
-  public readonly resultStream: TypedStream<R> | undefined;
+  public readonly stream: TypedSerializedStream<T>;
+  public readonly resultStream: TypedSerializedStream<R> | undefined;
   public readonly logger: Logger;
   readonly #collector: Collector<T>;
   readonly #errorCollector: Collector<E>;
 
   public constructor(
-    stream: TypedStream<T>,
-    resultStream: TypedStream<R> | undefined,
+    stream: TypedSerializedStream<T>,
+    resultStream: TypedSerializedStream<R> | undefined,
     logger: Logger,
     collector: Collector<T>,
     errorCollector: Collector<E>

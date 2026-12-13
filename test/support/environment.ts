@@ -1,7 +1,7 @@
 import {
   RuntimeConfig,
   RuntimeConfigStore,
-  ServiceEnvironment,
+  ServiceRuntimeEnvironment,
   SerdeType,
   StubSerde,
   makeStreamSerde,
@@ -42,7 +42,7 @@ export interface TestEnvironmentOptions {
 export function makeTestEnvironment(
   streams: readonly StreamConfig[],
   options: TestEnvironmentOptions = {}
-): ServiceEnvironment {
+): ServiceRuntimeEnvironment {
   return makeTestEnvironmentWithStore(streams, options).environment;
 }
 
@@ -50,7 +50,7 @@ export function makeTestEnvironmentWithStore(
   streams: readonly StreamConfig[],
   options: TestEnvironmentOptions = {}
 ): {
-  readonly environment: ServiceEnvironment;
+  readonly environment: ServiceRuntimeEnvironment;
   readonly store: RuntimeConfigStore<CanonicalConfig>;
 } {
   const config: CanonicalConfig = {
@@ -85,7 +85,7 @@ export function makeTestEnvironmentWithStore(
     properties: {}
   };
   const store = new RuntimeConfigStore(new RuntimeConfig(config));
-  const environment = new ServiceEnvironment(
+  const environment = new ServiceRuntimeEnvironment(
     store,
     1,
     options.callerFactory,
@@ -106,7 +106,7 @@ export function makeTestSerde<T>(): StreamSerde<T> {
 }
 
 export function registerTestSerdeType<T>(
-  environment: ServiceEnvironment,
+  environment: ServiceRuntimeEnvironment,
   name: string,
   predicate: (value: unknown) => value is T
 ): SerdeType<T> {

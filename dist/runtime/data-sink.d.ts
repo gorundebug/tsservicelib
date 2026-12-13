@@ -6,7 +6,7 @@ import { type Logger } from "./environment/log.js";
 import type { RuntimeEnvironment } from "./environment/runtime-environment.js";
 import type { Lifecycle } from "./lifecycle.js";
 import type { StreamSerde } from "./serde/serde.js";
-import type { Completion, Consumer, TypedConsumedStream, TypedStream, TypedStreamConsumer } from "./stream.js";
+import type { Completion, Consumer, TypedConsumedStream, TypedStream, TypedSerializedStream, TypedStreamConsumer } from "./stream.js";
 /** Runtime boundary implemented structurally by the Sink operator. */
 export interface TypedSinkStream<T, E> extends TypedStreamConsumer<T> {
     endpointId(): number;
@@ -25,9 +25,9 @@ export interface TypedSinkStreamWithResult<T, R, E> extends TypedStream<R>, Type
 /** Common typed collector context passed to datasink endpoint handlers. */
 export declare class SinkStreamContext<T, R, E> {
     #private;
-    readonly stream: TypedStream<R>;
+    readonly stream: TypedSerializedStream<R>;
     readonly logger: Logger;
-    constructor(stream: TypedStream<R>, logger: Logger, collector: Collector<R>, errorCollector: Collector<E>);
+    constructor(stream: TypedSerializedStream<R>, logger: Logger, collector: Collector<R>, errorCollector: Collector<E>);
     collect(context: MessageContext, value: R): Completion;
     errorCollect(context: MessageContext, value: E): Completion;
 }

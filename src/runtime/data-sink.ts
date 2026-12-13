@@ -20,6 +20,7 @@ import type {
   Consumer,
   TypedConsumedStream,
   TypedStream,
+  TypedSerializedStream,
   TypedStreamConsumer
 } from "./stream.js";
 
@@ -45,13 +46,13 @@ export interface TypedSinkStreamWithResult<T, R, E> extends TypedStream<R>, Type
 // SinkStreamContext<T, R, E>; the context only emits R and E by design.
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export class SinkStreamContext<T, R, E> {
-  public readonly stream: TypedStream<R>;
+  public readonly stream: TypedSerializedStream<R>;
   public readonly logger: Logger;
   readonly #collector: Collector<R>;
   readonly #errorCollector: Collector<E>;
 
   public constructor(
-    stream: TypedStream<R>,
+    stream: TypedSerializedStream<R>,
     logger: Logger,
     collector: Collector<R>,
     errorCollector: Collector<E>

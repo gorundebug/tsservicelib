@@ -1,6 +1,6 @@
 import type { MessageContext } from "./context.js";
 import { transformationName, type StreamConfig } from "./config/types.js";
-import type { RuntimeEnvironment } from "./environment/runtime-environment.js";
+import type { RuntimeEnvironment, ServiceEnvironment } from "./environment/runtime-environment.js";
 import {
   stringAttribute,
   type Attribute,
@@ -15,6 +15,10 @@ export interface Stream {
   readonly id: number;
   readonly name: string;
   readonly transformationName: string;
+  runtimeEnvironment(): ServiceEnvironment;
+}
+
+export interface RuntimeStream extends Stream {
   runtimeEnvironment(): RuntimeEnvironment;
   config(): StreamConfig;
 }
@@ -45,20 +49,25 @@ export interface Caller<T> extends Consumer<T> {
   isAsync(): boolean;
 }
 
-export interface TypedStreamConsumer<T> extends Stream, Consumer<T> {}
+export interface TypedStreamConsumer<T> extends RuntimeStream, Consumer<T> {}
 
 export interface TypedConsumedStream<T> extends TypedStream<T>, TypedStreamConsumer<T> {}
 
-export interface TypedStream<T> extends Stream {
+export interface TypedSerializedStream<T> extends Stream {
+  serde(): StreamSerde<T>;
+  typeName(): string;
+}
+
+export interface TypedStream<T> extends RuntimeStream {
   serde(): StreamSerde<T>;
   typeName(): string;
   consumer(): TypedStreamConsumer<T> | undefined;
-  consumers(): readonly Stream[];
+  consumers(): readonly RuntimeStream[];
   setConsumer(consumer: TypedStreamConsumer<T>): void;
 }
 
 export interface CallerFactory {
-  create<T>(source: Stream, consumer: TypedStreamConsumer<T>): Caller<T>;
+  create<T>(source: RuntimeStream, consumer: TypedStreamConsumer<T>): Caller<T>;
 }
 
 /**
@@ -84,7 +93,7 @@ export class FunctionCaller<T> implements Caller<T> {
 }
 
 /** Stores only immutable graph identity; reloadable config is resolved elsewhere by ID. */
-export class ServiceStream implements Stream {
+export class ServiceStream implements RuntimeStream {
   readonly #id: number;
   readonly #environment: RuntimeEnvironment;
   readonly #name: string;

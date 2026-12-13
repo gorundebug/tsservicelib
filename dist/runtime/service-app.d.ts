@@ -1,7 +1,7 @@
 import { type CanonicalConfig, type RuntimeConfigReloadSource, type RuntimeConfigStore } from "./config/index.js";
 import type { Context } from "./context.js";
 import { type Logger, type LogsEngine, NoopMetricsEngine, PrometheusMetricsEngine, type Tracing, type TracingEngine } from "./environment/index.js";
-import { ServiceEnvironment, type JoinStorageFactory } from "./environment/runtime-environment.js";
+import { ServiceRuntimeEnvironment, type JoinStorageFactory } from "./environment/runtime-environment.js";
 import { DelayPool } from "./pool/index.js";
 import { ServiceRuntime } from "./service-runtime.js";
 import { type SerdeRegistry } from "./serde/index.js";
@@ -22,7 +22,7 @@ export interface ServiceAppOptions<T extends CanonicalConfig = CanonicalConfig> 
 export declare class ServiceApp<T extends CanonicalConfig = CanonicalConfig> {
     #private;
     constructor(config: RuntimeConfigStore<T>, serviceId: number, options?: ServiceAppOptions<T>);
-    environment(): ServiceEnvironment<T>;
+    environment(): ServiceRuntimeEnvironment<T>;
     runtime(): ServiceRuntime;
     metricsEngine(): ServiceMetricsEngine;
     /** Run the graph explicitly without opening sources or HTTP admission.
