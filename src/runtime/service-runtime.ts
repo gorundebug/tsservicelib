@@ -127,6 +127,15 @@ export class ServiceRuntime {
       }
       this.#state = "running";
     } catch (error: unknown) {
+      // Rollback shuts telemetry down too: publish the original failure while
+      // its logging engine is still owned and can flush it during shutdown.
+      try {
+        this.#environment
+          .log()
+          .error(context, "service startup failed", err(errorFromUnknown(error)));
+      } catch {
+        // A broken logger must not replace the error that triggered rollback.
+      }
       this.#tasks.cancel(error);
       this.#rollbackPending = true;
       try {

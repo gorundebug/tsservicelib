@@ -20,7 +20,10 @@ import {
   type TracingEngine
 } from "./environment/index.js";
 import { errorFromUnknown } from "./errors.js";
-import { ServiceRuntimeEnvironment, type JoinStorageFactory } from "./environment/runtime-environment.js";
+import {
+  ServiceRuntimeEnvironment,
+  type JoinStorageFactory
+} from "./environment/runtime-environment.js";
 import { RuntimeCallerFactory } from "./caller-factory.js";
 import type { Lifecycle } from "./lifecycle.js";
 import { JsonLogsEngine } from "./logging/index.js";
@@ -59,6 +62,7 @@ export class ServiceApp<T extends CanonicalConfig = CanonicalConfig> {
   readonly #removeConfigValidation: () => void;
   readonly #unsubscribeConfig: () => void;
   #prepared = false;
+  #unpreparedShutdown: Promise<void> | undefined;
   #ownerContext: Context | undefined;
 
   public constructor(
@@ -187,10 +191,34 @@ export class ServiceApp<T extends CanonicalConfig = CanonicalConfig> {
 
   public stop(context: Context, drainTimeoutMs?: number): Promise<void> {
     this.#environment.closeConfigListeners();
-    return this.#runtime.stop(context, drainTimeoutMs).finally(() => {
+    return this.#runtime.stop(context, drainTimeoutMs).finally(async () => {
       this.#removeConfigValidation();
       this.#unsubscribeConfig();
+      // Engines are owned from construction, before prepare registers their
+      // runtime lifecycles. Initialization may fail before start is called.
+      if (!this.#prepared) await this.shutdownUnpreparedEngines(context);
     });
+  }
+
+  private shutdownUnpreparedEngines(context: Context): Promise<void> {
+    if (this.#unpreparedShutdown !== undefined) return this.#unpreparedShutdown;
+    const attempt = (async (): Promise<void> => {
+      const results = await Promise.allSettled([
+        Promise.resolve().then(() => this.#tracingEngine?.shutdown(context)),
+        Promise.resolve().then(() => this.#metricsEngine.shutdown(context)),
+        Promise.resolve().then(() => this.#logsEngine?.shutdown(context))
+      ]);
+      const failures = results.flatMap((result) =>
+        result.status === "rejected" ? [errorFromUnknown(result.reason)] : []
+      );
+      if (failures.length === 1) throw failures[0];
+      if (failures.length > 1) throw new AggregateError(failures, "telemetry shutdown failed");
+    })();
+    this.#unpreparedShutdown = attempt;
+    void attempt.catch(() => {
+      if (this.#unpreparedShutdown === attempt) this.#unpreparedShutdown = undefined;
+    });
+    return attempt;
   }
 
   private prepare(): void {

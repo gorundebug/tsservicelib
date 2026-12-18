@@ -9,11 +9,42 @@ import {
   RuntimeDrainTimeoutError,
   RuntimeStoppedError,
   RuntimeTaskRegistry,
-  ServiceRuntime
+  ServiceRuntime,
+  noopLogger
 } from "@gorundebug/tsservicelib/runtime";
 import { TestLog } from "@gorundebug/tsservicelib/runtime/testlog";
 
 import { makeTestEnvironment } from "./support/environment.js";
+
+for (const brokenLogger of [false, true]) {
+  await test(`startup diagnostics precede telemetry rollback, brokenLogger=${String(brokenLogger)}`, async () => {
+    const events: string[] = [];
+    const original = new Error("startup transport failed");
+    const owner = Context.background();
+    const runtime = new ServiceRuntime(
+      makeTestEnvironment([], {
+        logger: {
+          ...noopLogger,
+          error(_context, message, ...fields): void {
+            assert.equal(message, "service startup failed");
+            const cause = fields.find((field) => field.type === "error");
+            assert.equal(cause?.value, original);
+            events.push("diagnostic");
+            if (brokenLogger) throw new Error("diagnostic failed");
+          }
+        }
+      })
+    );
+    runtime.register({ category: "telemetry", name: "logs", lifecycle: lifecycle("logs", events) });
+    runtime.register({
+      category: "dataSource",
+      name: "broken",
+      lifecycle: { start: () => Promise.reject(original), stop: () => Promise.resolve() }
+    });
+    await assert.rejects(runtime.start(owner), (error) => error === original);
+    assert.deepEqual(events, ["start:logs", "diagnostic", "stop:logs"]);
+  });
+}
 
 function lifecycle(name: string, events: string[], failStart = false): Lifecycle {
   return {

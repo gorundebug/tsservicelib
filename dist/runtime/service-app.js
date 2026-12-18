@@ -25,6 +25,7 @@ export class ServiceApp {
     #removeConfigValidation;
     #unsubscribeConfig;
     #prepared = false;
+    #unpreparedShutdown;
     #ownerContext;
     constructor(config, serviceId, options = {}) {
         this.#metricsEngine = options.metricsEngine ?? makeServiceMetricsEngine();
@@ -118,10 +119,36 @@ export class ServiceApp {
     }
     stop(context, drainTimeoutMs) {
         this.#environment.closeConfigListeners();
-        return this.#runtime.stop(context, drainTimeoutMs).finally(() => {
+        return this.#runtime.stop(context, drainTimeoutMs).finally(async () => {
             this.#removeConfigValidation();
             this.#unsubscribeConfig();
+            // Engines are owned from construction, before prepare registers their
+            // runtime lifecycles. Initialization may fail before start is called.
+            if (!this.#prepared)
+                await this.shutdownUnpreparedEngines(context);
         });
+    }
+    shutdownUnpreparedEngines(context) {
+        if (this.#unpreparedShutdown !== undefined)
+            return this.#unpreparedShutdown;
+        const attempt = (async () => {
+            const results = await Promise.allSettled([
+                Promise.resolve().then(() => this.#tracingEngine?.shutdown(context)),
+                Promise.resolve().then(() => this.#metricsEngine.shutdown(context)),
+                Promise.resolve().then(() => this.#logsEngine?.shutdown(context))
+            ]);
+            const failures = results.flatMap((result) => result.status === "rejected" ? [errorFromUnknown(result.reason)] : []);
+            if (failures.length === 1)
+                throw failures[0];
+            if (failures.length > 1)
+                throw new AggregateError(failures, "telemetry shutdown failed");
+        })();
+        this.#unpreparedShutdown = attempt;
+        void attempt.catch(() => {
+            if (this.#unpreparedShutdown === attempt)
+                this.#unpreparedShutdown = undefined;
+        });
+        return attempt;
     }
     prepare() {
         if (this.#prepared)

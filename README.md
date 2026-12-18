@@ -22,6 +22,18 @@ make check
 Production JavaScript and declaration files are emitted to `dist/`. The
 package does not execute TypeScript directly in production.
 
+Use the isolated Docker path to keep dependencies and build output off the host:
+
+```bash
+make docker-build # Full pnpm check in Docker.
+make docker-test DOCKER_TEST_FILES='dist-test/test/service-runtime.test.js'
+```
+
+Both commands use the same Dockerfile dependency and build stages. The focused
+target runs only the selected unit files, not lint, coverage or stress suites.
+Dependency proxy addresses can be supplied through `DEPENDENCY_DOCKER_REGISTRY`
+and `NPM_CONFIG_REGISTRY`; package versions remain pinned by the lockfile.
+
 ## Concurrency model
 
 One generated service owns one graph in one Node.js isolate. `TaskPool` and

@@ -25,3 +25,11 @@ RUN pnpm build
 
 FROM build AS test
 RUN pnpm check
+
+# The same dependencies/build path, without lint, coverage or stress suites.
+# Pass explicit compiled test paths for a focused lifecycle regression.
+FROM build AS unit-test
+ARG TEST_FILES=dist-test/test/**/*.test.js
+RUN pnpm exec tsc --build tsconfig.test.json \
+    && node scripts/copy-status-assets.mjs dist \
+    && node --test --enable-source-maps ${TEST_FILES}

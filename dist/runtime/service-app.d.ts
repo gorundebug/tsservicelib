@@ -31,6 +31,7 @@ export declare class ServiceApp<T extends CanonicalConfig = CanonicalConfig> {
     startGraph(context: Context): Promise<void>;
     start(context: Context): Promise<void>;
     stop(context: Context, drainTimeoutMs?: number): Promise<void>;
+    private shutdownUnpreparedEngines;
     private prepare;
 }
 export type ServiceMetricsEngine = (PrometheusMetricsEngine | NoopMetricsEngine) & {
