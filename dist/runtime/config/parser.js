@@ -844,6 +844,7 @@ function parseEndpoint(source, path, connectorType) {
         return {
             ...common,
             ...functions,
+            tracingEnabled: source.temporalExecutionType === "Activity" ? undefined : common.tracingEnabled,
             enabled: optionalBoolean(source.enabled, `${path}.enabled`) ?? false,
             taskQueue: optionalString(source.taskQueue, `${path}.taskQueue`) ?? "",
             temporalExecutionType: requiredEnum(source.temporalExecutionType, `${path}.temporalExecutionType`, ["Activity", "Workflow"]),
