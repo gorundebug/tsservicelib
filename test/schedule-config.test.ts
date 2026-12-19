@@ -87,6 +87,13 @@ await test("Temporal config guards reject incomplete durable transport settings"
   } satisfies TemporalEndpointConfig;
 
   assert.equal(requireTemporalDataConnectorConfig(connector).namespace, "default");
+  const workflow = {
+    ...endpoint,
+    temporalExecutionType: "Workflow",
+    maxConcurrentWorkflowTasks: 1,
+    tracingEnabled: true
+  } satisfies TemporalEndpointConfig;
+  assert.equal(requireTemporalEndpointConfig(workflow).tracingEnabled, true);
   assert.equal(requireTemporalDataConnectorConfig(connector).workerStopTimeout, 5_000);
   assert.equal(requireTemporalEndpointConfig(endpoint).taskQueue, "automation");
   assert.equal(requireTemporalEndpointConfig(endpoint).temporalExecutionType, "Activity");

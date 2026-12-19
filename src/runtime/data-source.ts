@@ -41,7 +41,11 @@ export function applyDataSourceEndpointTracing(
   endpointId: number
 ): MessageContext {
   if (environment.tracing() === undefined) return context;
-  return environment.runtimeConfig().endpointById(endpointId)?.tracingEnabled === true
+  const endpoint = environment.runtimeConfig().endpointById(endpointId);
+  if (endpoint !== undefined && "temporalExecutionType" in endpoint && endpoint.temporalExecutionType === "Activity") {
+    return context;
+  }
+  return endpoint?.tracingEnabled === true
     ? context.withSampling(true)
     : context;
 }

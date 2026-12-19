@@ -240,8 +240,15 @@ await test("Cron and Temporal endpoint documents normalize without losing policy
   assert.equal(endpoint.taskQueue, "automation");
   assert("temporalExecutionType" in endpoint);
   assert.equal(endpoint.temporalExecutionType, "Activity");
+  assert.equal(endpoint.tracingEnabled, undefined);
   assert.equal(temporalEndpoint.maxConcurrentActivities, 8);
   assert("overlapPolicy" in endpoint);
   assert.equal(endpoint.overlapPolicy, "Skip");
   assert.deepEqual(link.callSemantics, { functionCall: { async: false } });
+  const rawEndpoint = (document["endpoints"] as Record<string, Record<string, unknown>>)["scheduledJob"]!;
+  rawEndpoint["temporalExecutionType"] = "Workflow";
+  rawEndpoint["tracingEnabled"] = true;
+  rawEndpoint["maxConcurrentWorkflowTasks"] = 1;
+  const workflow = parseCanonicalConfig(document).endpoints[0]!;
+  assert.equal(workflow.tracingEnabled, true);
 });
