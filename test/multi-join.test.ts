@@ -51,8 +51,8 @@ const multiJoinConfig: MultiJoinStreamConfig = {
   xPos: 4,
   yPos: 0,
   valueType: "string",
-  joinStorage: JoinStorageType.HashMap,
-  ttl: 0,
+  joinStorage: { hashMap: {} },
+  ttl: 3_600_000,
   renewTTL: false
 };
 
@@ -81,12 +81,12 @@ class TestJoinStorage<K> implements JoinStorage<K> {
     key: K,
     index: number,
     value: unknown,
-    callback: (values: unknown[][]) => boolean | Promise<boolean>
+    callback: (values: unknown[][], error: Error | undefined) => boolean | Promise<boolean>
   ): Promise<void> {
     const values = this.#values.get(key) ?? [];
     (values[index] ??= []).push(value);
     this.#values.set(key, values);
-    if (await callback(values)) this.#values.delete(key);
+    if (await callback(values, undefined)) this.#values.delete(key);
   }
 
   public size(): number {
@@ -198,7 +198,7 @@ await test("multi-join uses the service extension storage before fallback", () =
   const config: MultiJoinStreamConfig = {
     ...multiJoinConfig,
     idSources: [],
-    joinStorage: JoinStorageType.Aerospike
+    joinStorage: { aerospike: { hosts: "localhost:3000", namespace: "test", set: "test", username: "", password: "", timeoutMs: 2000 } }
   };
   const seen: { storageType?: JoinStorageType; config?: JoinStorageConfig; stream?: Stream } = {};
   let customStorage: JoinStorage<unknown> | undefined;

@@ -26,8 +26,8 @@ export interface ServiceConfig extends NamedIdentity {
     readonly shutdownTimeout: number;
     readonly statusHandler: string;
 }
-export type TransformationType = "Case" | "CycleLink" | "Delay" | "Error" | "Filter" | "FlatMap" | "FlatMapIterable" | "Input" | "SubStream" | "Join" | "KeyBy" | "Map" | "Merge" | "MultiJoin" | "Process" | "Sink" | "Query" | "Split" | "When";
-export type TransformationName = "case" | "cycleLink" | "delay" | "error" | "filter" | "flatMap" | "flatMapIterable" | "input" | "substream" | "join" | "keyBy" | "map" | "merge" | "multiJoin" | "process" | "sink" | "query" | "split" | "when";
+export type TransformationType = "Case" | "CycleLink" | "Delay" | "Error" | "Filter" | "FlatMap" | "FlatMapIterable" | "Input" | "SubStream" | "Join" | "KeyBy" | "Map" | "Convert" | "Merge" | "MultiJoin" | "Process" | "Sink" | "Query" | "Split" | "When";
+export type TransformationName = "case" | "cycleLink" | "delay" | "error" | "filter" | "flatMap" | "flatMapIterable" | "input" | "substream" | "join" | "keyBy" | "map" | "convert" | "merge" | "multiJoin" | "process" | "sink" | "query" | "split" | "when";
 export declare function transformationName(type: TransformationType): TransformationName;
 export interface StreamConfig extends NamedIdentity {
     readonly type: TransformationType;
@@ -49,6 +49,10 @@ export interface FunctionConfig {
 }
 export interface MapStreamConfig extends StreamConfig, FunctionConfig {
     readonly type: "Map";
+    readonly valueType: string;
+}
+export interface ConvertStreamConfig extends StreamConfig {
+    readonly type: "Convert";
     readonly valueType: string;
 }
 export interface MergeStreamConfig extends StreamConfig {
@@ -93,18 +97,44 @@ export declare const JoinStorageType: {
     readonly Aerospike: 3;
 };
 export type JoinStorageType = (typeof JoinStorageType)[keyof typeof JoinStorageType];
+export type HashMapJoinStorageConfig = Record<string, never>;
+export interface RocksDBJoinStorageConfig {
+    readonly path: string;
+}
+export interface AerospikeJoinStorageConfig {
+    readonly hosts: string;
+    readonly namespace: string;
+    readonly set: string;
+    readonly username: string;
+    readonly password: string;
+    readonly timeoutMs: number;
+}
+export type JoinStorageGroup = {
+    readonly hashMap: HashMapJoinStorageConfig;
+    readonly rocksdb?: never;
+    readonly aerospike?: never;
+} | {
+    readonly rocksdb: RocksDBJoinStorageConfig;
+    readonly hashMap?: never;
+    readonly aerospike?: never;
+} | {
+    readonly aerospike: AerospikeJoinStorageConfig;
+    readonly hashMap?: never;
+    readonly rocksdb?: never;
+};
+export declare function joinStorageType(group: JoinStorageGroup): JoinStorageType;
 export interface JoinStreamConfig extends StreamConfig, FunctionConfig {
     readonly type: "Join";
     readonly valueType: string;
     readonly joinType: JoinType;
-    readonly joinStorage: JoinStorageType;
+    readonly joinStorage: JoinStorageGroup;
     readonly ttl: number;
     readonly renewTTL: boolean;
 }
 export interface MultiJoinStreamConfig extends StreamConfig, FunctionConfig {
     readonly type: "MultiJoin";
     readonly valueType: string;
-    readonly joinStorage: JoinStorageType;
+    readonly joinStorage: JoinStorageGroup;
     readonly ttl: number;
     readonly renewTTL: boolean;
 }
@@ -140,7 +170,7 @@ export interface SplitStreamConfig extends StreamConfig {
 export interface CycleLinkStreamConfig extends StreamConfig {
     readonly type: "CycleLink";
 }
-export type AnyStreamConfig = InputStreamConfig | SubStreamConfig | MapStreamConfig | FilterStreamConfig | JoinStreamConfig | MultiJoinStreamConfig | ProcessStreamConfig | FlatMapStreamConfig | FlatMapIterableStreamConfig | KeyByStreamConfig | MergeStreamConfig | SplitStreamConfig | CaseStreamConfig | SinkStreamConfig | QueryStreamConfig | CycleLinkStreamConfig | DelayStreamConfig | WhenStreamConfig;
+export type AnyStreamConfig = InputStreamConfig | SubStreamConfig | MapStreamConfig | ConvertStreamConfig | FilterStreamConfig | JoinStreamConfig | MultiJoinStreamConfig | ProcessStreamConfig | FlatMapStreamConfig | FlatMapIterableStreamConfig | KeyByStreamConfig | MergeStreamConfig | SplitStreamConfig | CaseStreamConfig | SinkStreamConfig | QueryStreamConfig | CycleLinkStreamConfig | DelayStreamConfig | WhenStreamConfig;
 export interface DataConnectorConfig extends NamedIdentity {
     readonly type: DataConnectorType;
     readonly implementation: string;
@@ -302,9 +332,7 @@ export interface PoolConfig {
     readonly queueCapacity: number;
     readonly properties: Properties;
 }
-export interface FunctionCallSemanticsConfig {
-    readonly async: boolean;
-}
+export type FunctionCallSemanticsConfig = Readonly<Record<string, never>>;
 export interface TaskPoolCallSemanticsConfig {
     readonly poolName: string;
 }
@@ -325,6 +353,7 @@ export type CallSemanticsGroup = {
 export interface LinkConfig {
     readonly from: number;
     readonly to: number;
+    readonly order?: number | undefined;
     readonly callSemantics?: CallSemanticsGroup | undefined;
     readonly properties: Properties;
 }
@@ -422,6 +451,10 @@ export interface MapStreamConfigDocument extends StreamConfigDocumentBase, Funct
     readonly type: 2 | "Map";
     readonly valueType: string;
 }
+export interface ConvertStreamConfigDocument extends StreamConfigDocumentBase {
+    readonly type: 20 | "Convert";
+    readonly valueType: string;
+}
 export interface FilterStreamConfigDocument extends StreamConfigDocumentBase, FunctionConfigDocument {
     readonly type: 3 | "Filter";
 }
@@ -429,14 +462,14 @@ export interface JoinStreamConfigDocument extends StreamConfigDocumentBase, Func
     readonly type: 4 | "Join";
     readonly valueType: string;
     readonly joinType: JoinType;
-    readonly joinStorage: JoinStorageType;
+    readonly joinStorage: JoinStorageGroup;
     readonly ttl: number;
     readonly renewTTL: boolean;
 }
 export interface MultiJoinStreamConfigDocument extends StreamConfigDocumentBase, FunctionConfigDocument {
     readonly type: 5 | "MultiJoin";
     readonly valueType: string;
-    readonly joinStorage: JoinStorageType;
+    readonly joinStorage: JoinStorageGroup;
     readonly ttl: number;
     readonly renewTTL: boolean;
 }
@@ -589,7 +622,7 @@ export interface LinkConfigDocument {
     readonly callSemantics?: CallSemanticsDocument | undefined;
     readonly poolName?: string | undefined;
     readonly priority?: number | undefined;
-    readonly async?: boolean | undefined;
+    readonly order?: number | undefined;
     readonly idDataConnector?: number | undefined;
     readonly [property: string]: unknown;
 }

@@ -42,8 +42,11 @@ class SplitLink {
         this.#consumer = consumer;
         this.#caller = this.runtimeEnvironment().makeCaller(this, consumer);
     }
-    isAsync() {
-        return this.#caller?.isAsync() ?? false;
+    dispatchOrder() {
+        const consumer = this.#consumer;
+        if (consumer === undefined)
+            throw new Error("Split link has no consumer");
+        return this.runtimeEnvironment().runtimeConfig().link(this.id, consumer.id)?.order ?? Number.MAX_SAFE_INTEGER;
     }
     emit(context, value) {
         return this.#caller?.consume(context, value);
@@ -70,7 +73,7 @@ export class SplitStream extends ConsumedStream {
                 throw new Error(`link with index ${String(index)} for SplitStream ${this.name} does not have consumer`);
             }
         }
-        this.#dispatchOrder = [...this.#links].sort((left, right) => Number(right.isAsync()) - Number(left.isAsync()));
+        this.#dispatchOrder = [...this.#links].sort((left, right) => left.dispatchOrder() - right.dispatchOrder());
     }
     consumers() {
         return this.#links.map((link, index) => {

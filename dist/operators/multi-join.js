@@ -33,12 +33,16 @@ export class MultiJoinStream extends ConsumedStream {
     #function;
     #storage;
     #linkCount = 0;
+    #serializers = [];
     constructor(config, left, function_) {
         const environment = left.runtimeEnvironment();
         super(config, environment, environment.serdeByName(config.valueType));
         this.#function = function_;
+        this.#serializers.push(left.serde());
         const storageConfig = new MultiJoinStorageConfigView(this);
-        const customStorage = environment.createKeyValueJoinStorage(config.joinStorage, storageConfig, this);
+        const customStorage = environment.createKeyValueJoinStorage(config.joinStorage, storageConfig, this, {
+            serializer: (index) => this.#serializers[index]
+        });
         if (customStorage !== undefined) {
             this.#storage = customStorage;
         }
@@ -74,16 +78,19 @@ export class MultiJoinStream extends ConsumedStream {
         const index = this.#linkCount + 1;
         right.setConsumer(new MultiJoinLink(this, index));
         this.#linkCount = index;
+        this.#serializers.push(right.serde());
     }
     consumeValue(context, key, index, value) {
-        return this.#storage.joinValue(context, key, index, value, (values) => {
+        return this.#storage.joinValue(context, key, index, value, (values, error) => {
+            if (error !== undefined)
+                return this.#function.multiJoin(context, this, key, [[]], this, error);
             if ((values[0]?.length ?? 0) === 0) {
                 return false;
             }
             // Slot zero is populated exclusively by consume(KeyValue<K, T>); right
             // links are assigned indices starting at one. The assertion restores
             // that construction-time invariant after heterogeneous storage erasure.
-            return this.#function.multiJoin(context, this, key, values, this);
+            return this.#function.multiJoin(context, this, key, values, this, undefined);
         });
     }
 }

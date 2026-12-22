@@ -6,9 +6,6 @@ export class CountedCaller {
         this.caller = caller;
         this.recordCall = recordCall;
     }
-    isAsync() {
-        return this.caller.isAsync();
-    }
     consume(context, value) {
         this.recordCall(context);
         return this.caller.consume(context, value);

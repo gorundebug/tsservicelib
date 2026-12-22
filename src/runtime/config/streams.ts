@@ -11,6 +11,7 @@ import type {
   JoinStreamConfig,
   KeyByStreamConfig,
   MapStreamConfig,
+  ConvertStreamConfig,
   MergeStreamConfig,
   MultiJoinStreamConfig,
   ProcessStreamConfig,
@@ -63,6 +64,14 @@ export function requireSubStreamConfig(value: StreamConfig | undefined): SubStre
   return requireStream(value, "SubStream", isSubStreamConfig);
 }
 
+export function isConvertStreamConfig(value: StreamConfig): value is ConvertStreamConfig {
+  return value.type === "Convert" && hasString(value, "valueType");
+}
+
+export function requireConvertStreamConfig(value: StreamConfig | undefined): ConvertStreamConfig {
+  return requireStream(value, "Convert", isConvertStreamConfig);
+}
+
 export function isMapStreamConfig(value: StreamConfig): value is MapStreamConfig {
   return value.type === "Map" && hasString(value, "valueType");
 }
@@ -84,7 +93,7 @@ export function isJoinStreamConfig(value: StreamConfig): value is JoinStreamConf
     value.type === "Join" &&
     hasString(value, "valueType") &&
     hasNumber(value, "joinType") &&
-    hasNumber(value, "joinStorage") &&
+    typeof Reflect.get(value, "joinStorage") === "object" && Reflect.get(value, "joinStorage") !== null &&
     hasNumber(value, "ttl") &&
     hasBoolean(value, "renewTTL")
   );
@@ -98,7 +107,7 @@ export function isMultiJoinStreamConfig(value: StreamConfig): value is MultiJoin
   return (
     value.type === "MultiJoin" &&
     hasString(value, "valueType") &&
-    hasNumber(value, "joinStorage") &&
+    typeof Reflect.get(value, "joinStorage") === "object" && Reflect.get(value, "joinStorage") !== null &&
     hasNumber(value, "ttl") &&
     hasBoolean(value, "renewTTL")
   );

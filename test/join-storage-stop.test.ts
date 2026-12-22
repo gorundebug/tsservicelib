@@ -82,23 +82,8 @@ await test("join storage stop does not wait for a running expiry callback", asyn
   assert.equal(subject.size(), 0);
 });
 
-await test("join storage stop does not wait for a zero-TTL join callback", async () => {
-  const subject = storage(0);
-  const entered = gate();
-  const release = gate();
-  const admitted = subject.joinValue(new MessageContext(), "key", 0, "value", async () => {
-    entered.resolve();
-    await release.promise;
-    return true;
-  });
-  try {
-    await entered.promise;
-    await bounded(subject.stop(Context.background()));
-  } finally {
-    release.resolve();
-    await admitted;
-    await subject.stop(Context.background());
-  }
+await test("join storage rejects zero TTL at initialization", () => {
+  assert.throws(() => storage(0), /positive TTL/);
 });
 
 await test("join storage TTL admissions wait behind a pending maintenance stop", async () => {

@@ -1,3 +1,4 @@
+import { joinStorageType } from "./types.js";
 import {
   requirePostgreSQLKyselyDataConnectorConfig,
   requireS3AWSDataConnectorConfig,
@@ -38,6 +39,7 @@ import type {
   TypeConfig
 } from "./types.js";
 import { deepFreeze } from "./immutable.js";
+import { requireJoinStreamConfig, requireMultiJoinStreamConfig } from "./streams.js";
 
 function indexIdentities<T extends NamedIdentity>(
   category: string,
@@ -151,7 +153,15 @@ export class RuntimeConfig<T extends CanonicalConfig = CanonicalConfig> {
   }
 
   private indexLinks(links: readonly LinkConfig[]): void {
+    const orders = new Set<string>();
     for (const link of links) {
+      if (link.order !== undefined) {
+        const orderKey = linkKey(link.from, link.order);
+        if (!Number.isSafeInteger(link.order) || link.order <= 0 || this.streamById(link.from)?.type !== "Split" || orders.has(orderKey)) {
+          throw new Error("order must be a unique positive integer on an outgoing Split link");
+        }
+        orders.add(orderKey);
+      }
       const key = linkKey(link.from, link.to);
       if (this.#links.has(key)) {
         throw new Error(`duplicate link from=${String(link.from)} to=${String(link.to)}`);
@@ -225,6 +235,16 @@ export class RuntimeConfig<T extends CanonicalConfig = CanonicalConfig> {
       }
     }
     for (const stream of this.#config.streams) {
+      const join =
+        stream.type === "Join"
+          ? requireJoinStreamConfig(stream)
+          : stream.type === "MultiJoin"
+            ? requireMultiJoinStreamConfig(stream)
+            : undefined;
+      if (join !== undefined && (!Number.isSafeInteger(join.ttl) || join.ttl <= 0)) {
+        throw new Error(`join ${stream.name} requires a positive TTL`);
+      }
+      if (join !== undefined) joinStorageType(join.joinStorage);
       if (!this.#services.byId.has(stream.idService)) {
         throw new Error(
           `stream ${stream.name} references missing service id ${String(stream.idService)}`

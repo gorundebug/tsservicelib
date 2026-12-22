@@ -69,8 +69,10 @@ class SplitLink<T> implements TypedStream<T> {
     this.#caller = this.runtimeEnvironment().makeCaller(this, consumer);
   }
 
-  public isAsync(): boolean {
-    return this.#caller?.isAsync() ?? false;
+  public dispatchOrder(): number {
+    const consumer = this.#consumer;
+    if (consumer === undefined) throw new Error("Split link has no consumer");
+    return this.runtimeEnvironment().runtimeConfig().link(this.id, consumer.id)?.order ?? Number.MAX_SAFE_INTEGER;
   }
 
   public emit(context: MessageContext, value: T): Completion {
@@ -108,7 +110,7 @@ export class SplitStream<T>
       }
     }
     this.#dispatchOrder = [...this.#links].sort(
-      (left, right) => Number(right.isAsync()) - Number(left.isAsync())
+      (left, right) => left.dispatchOrder() - right.dispatchOrder()
     );
   }
 

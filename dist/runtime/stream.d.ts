@@ -28,9 +28,7 @@ export declare class SubStreamCollectorFunc<R> implements SubStreamCollector<R> 
 export interface SubStream<T, R> {
     consume(context: MessageContext, value: T, collector: SubStreamCollector<R>): Promise<void>;
 }
-export interface Caller<T> extends Consumer<T> {
-    isAsync(): boolean;
-}
+export type Caller<T> = Consumer<T>;
 export interface TypedStreamConsumer<T> extends RuntimeStream, Consumer<T> {
 }
 export interface TypedConsumedStream<T> extends TypedStream<T>, TypedStreamConsumer<T> {
@@ -50,13 +48,11 @@ export interface CallerFactory {
     create<T>(source: RuntimeStream, consumer: TypedStreamConsumer<T>): Caller<T>;
 }
 /**
- * Direct delivery preserves FunctionCall semantics. The async bit is graph
- * metadata and never turns this call into detached work.
+ * Direct delivery preserves FunctionCall semantics.
  */
 export declare class FunctionCaller<T> implements Caller<T> {
     #private;
-    constructor(consumer: Consumer<T>, async?: boolean);
-    isAsync(): boolean;
+    constructor(consumer: Consumer<T>);
     consume(context: MessageContext, value: T): Completion;
 }
 /** Stores only immutable graph identity; reloadable config is resolved elsewhere by ID. */

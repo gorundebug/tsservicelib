@@ -26,6 +26,12 @@ export function isSubStreamConfig(value) {
 export function requireSubStreamConfig(value) {
     return requireStream(value, "SubStream", isSubStreamConfig);
 }
+export function isConvertStreamConfig(value) {
+    return value.type === "Convert" && hasString(value, "valueType");
+}
+export function requireConvertStreamConfig(value) {
+    return requireStream(value, "Convert", isConvertStreamConfig);
+}
 export function isMapStreamConfig(value) {
     return value.type === "Map" && hasString(value, "valueType");
 }
@@ -42,7 +48,7 @@ export function isJoinStreamConfig(value) {
     return (value.type === "Join" &&
         hasString(value, "valueType") &&
         hasNumber(value, "joinType") &&
-        hasNumber(value, "joinStorage") &&
+        typeof Reflect.get(value, "joinStorage") === "object" && Reflect.get(value, "joinStorage") !== null &&
         hasNumber(value, "ttl") &&
         hasBoolean(value, "renewTTL"));
 }
@@ -52,7 +58,7 @@ export function requireJoinStreamConfig(value) {
 export function isMultiJoinStreamConfig(value) {
     return (value.type === "MultiJoin" &&
         hasString(value, "valueType") &&
-        hasNumber(value, "joinStorage") &&
+        typeof Reflect.get(value, "joinStorage") === "object" && Reflect.get(value, "joinStorage") !== null &&
         hasNumber(value, "ttl") &&
         hasBoolean(value, "renewTTL"));
 }

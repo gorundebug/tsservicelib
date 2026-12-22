@@ -5,7 +5,6 @@ export declare class CountedCaller<T> implements Caller<T> {
     private readonly caller;
     private readonly recordCall;
     constructor(caller: Caller<T>, recordCall: (context: MessageContext) => void);
-    isAsync(): boolean;
     consume(context: MessageContext, value: T): void | Promise<void>;
 }
 //# sourceMappingURL=counted-caller.d.ts.map

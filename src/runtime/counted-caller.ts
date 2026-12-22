@@ -8,9 +8,6 @@ export class CountedCaller<T> implements Caller<T> {
     private readonly recordCall: (context: MessageContext) => void
   ) {}
 
-  public isAsync(): boolean {
-    return this.caller.isAsync();
-  }
 
   public consume(context: MessageContext, value: T): void | Promise<void> {
     this.recordCall(context);

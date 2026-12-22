@@ -53,8 +53,8 @@ function joinConfig(
     yPos: 0,
     valueType: "string",
     joinType,
-    joinStorage,
-    ttl: 0,
+    joinStorage: joinStorage === JoinStorageType.RocksDB ? { rocksdb: { path: "test-join" } } : { hashMap: {} },
+    ttl: 3_600_000,
     renewTTL: false
   };
 }
@@ -76,12 +76,12 @@ class TestJoinStorage<K> implements JoinStorage<K> {
     key: K,
     index: number,
     value: unknown,
-    callback: (values: unknown[][]) => boolean | Promise<boolean>
+    callback: (values: unknown[][], error: Error | undefined) => boolean | Promise<boolean>
   ): Promise<void> {
     const values = this.#values.get(key) ?? [];
     (values[index] ??= []).push(value);
     this.#values.set(key, values);
-    if (await callback(values)) this.#values.delete(key);
+    if (await callback(values, undefined)) this.#values.delete(key);
   }
 
   public size(): number {

@@ -7,6 +7,7 @@ import {
   type JoinStorage,
   type JoinStorageConfig
 } from "../runtime/store/join-storage.js";
+import type { StreamSerde } from "../runtime/serde/serde.js";
 import type { Completion, TypedStream, TypedStreamConsumer } from "../runtime/stream.js";
 import type { MultiJoinFunction } from "./functions.js";
 import { StreamLink } from "./stream-link.js";
@@ -55,6 +56,7 @@ export class MultiJoinStream<K, T, R>
   readonly #function: MultiJoinFunction<K, T, R>;
   readonly #storage: JoinStorage<K>;
   #linkCount = 0;
+  readonly #serializers: StreamSerde<KeyValue<K, unknown>>[] = [];
 
   public constructor(
     config: MultiJoinStreamConfig,
@@ -64,11 +66,15 @@ export class MultiJoinStream<K, T, R>
     const environment = left.runtimeEnvironment();
     super(config, environment, environment.serdeByName<R>(config.valueType));
     this.#function = function_;
+    this.#serializers.push(left.serde());
     const storageConfig = new MultiJoinStorageConfigView(this);
     const customStorage = environment.createKeyValueJoinStorage<K>(
       config.joinStorage,
       storageConfig,
-      this
+      this,
+      {
+        serializer: (index) => this.#serializers[index]
+      }
     );
     if (customStorage !== undefined) {
       this.#storage = customStorage;
@@ -121,6 +127,7 @@ export class MultiJoinStream<K, T, R>
     const index = this.#linkCount + 1;
     right.setConsumer(new MultiJoinLink(this, index));
     this.#linkCount = index;
+    this.#serializers.push(right.serde());
   }
 
   private consumeValue(
@@ -129,14 +136,23 @@ export class MultiJoinStream<K, T, R>
     index: number,
     value: unknown
   ): Promise<void> {
-    return this.#storage.joinValue(context, key, index, value, (values) => {
+    return this.#storage.joinValue(context, key, index, value, (values, error) => {
+      if (error !== undefined)
+        return this.#function.multiJoin(context, this, key, [[]], this, error);
       if ((values[0]?.length ?? 0) === 0) {
         return false;
       }
       // Slot zero is populated exclusively by consume(KeyValue<K, T>); right
       // links are assigned indices starting at one. The assertion restores
       // that construction-time invariant after heterogeneous storage erasure.
-      return this.#function.multiJoin(context, this, key, values as [T[], ...unknown[][]], this);
+      return this.#function.multiJoin(
+        context,
+        this,
+        key,
+        values as [T[], ...unknown[][]],
+        this,
+        undefined
+      );
     });
   }
 }

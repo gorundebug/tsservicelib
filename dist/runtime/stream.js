@@ -10,18 +10,12 @@ export class SubStreamCollectorFunc {
     }
 }
 /**
- * Direct delivery preserves FunctionCall semantics. The async bit is graph
- * metadata and never turns this call into detached work.
+ * Direct delivery preserves FunctionCall semantics.
  */
 export class FunctionCaller {
     #consumer;
-    #async;
-    constructor(consumer, async = false) {
+    constructor(consumer) {
         this.#consumer = consumer;
-        this.#async = async;
-    }
-    isAsync() {
-        return this.#async;
     }
     consume(context, value) {
         return this.#consumer.consume(context, value);

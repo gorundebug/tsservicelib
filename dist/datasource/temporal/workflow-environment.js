@@ -99,9 +99,9 @@ export class TemporalWorkflowEnvironment {
             throw new Error("storage is already registered");
         this.#storages.add(storage);
     }
-    createKeyValueJoinStorage(storageType, config, stream) {
+    createKeyValueJoinStorage(group, config, stream) {
         void stream;
-        return makeJoinStorage(storageType, this, config);
+        return makeJoinStorage(group, this, config);
     }
     storages() {
         return [...this.#storages];
@@ -408,9 +408,6 @@ class WorkflowInstrumentedCaller {
         this.recordCall = recordCall;
         this.tracer = tracer;
         this.traceAttributes = traceAttributes;
-    }
-    isAsync() {
-        return this.caller.isAsync();
     }
     consume(context, value) {
         this.recordCall(context);

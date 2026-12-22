@@ -16,7 +16,9 @@ export function whenIndex(whenItems: readonly When[], name: string): number {
   for (const [candidate, item] of whenItems.entries()) {
     if (item.name !== name) continue;
     if (index >= 0) {
-      throw new Error(`case branch ${JSON.stringify(name)} is ambiguous (indices ${String(index)} and ${String(candidate)})`);
+      throw new Error(
+        `case branch ${JSON.stringify(name)} is ambiguous (indices ${String(index)} and ${String(candidate)})`
+      );
     }
     index = candidate;
   }
@@ -86,7 +88,8 @@ export interface JoinFunction<K, L, R, O> {
     key: K,
     left: readonly Readonly<L>[],
     right: readonly Readonly<R>[],
-    out: Collector<O>
+    out: Collector<O>,
+    error: Error | undefined
   ): boolean | Promise<boolean>;
 }
 
@@ -100,7 +103,8 @@ export interface MultiJoinFunction<K, T, R> {
     stream: Stream,
     key: K,
     values: readonly [readonly Readonly<T>[], ...(readonly (readonly unknown[])[])],
-    out: Collector<R>
+    out: Collector<R>,
+    error: Error | undefined
   ): boolean | Promise<boolean>;
 }
 

@@ -68,7 +68,10 @@ export class JoinStream<K, L, R, O>
     const customStorage = environment.createKeyValueJoinStorage<K>(
       config.joinStorage,
       storageConfig,
-      this
+      this,
+      {
+        serializer: (index) => (index === 0 ? left.serde() : right.serde())
+      }
     );
     if (customStorage !== undefined) {
       this.#storage = customStorage;
@@ -117,16 +120,18 @@ export class JoinStream<K, L, R, O>
     index: number,
     value: unknown
   ): Promise<void> {
-    return this.#storage.joinValue(context, key, index, value, (values) =>
-      this.callFunction(context, key, values)
+    return this.#storage.joinValue(context, key, index, value, (values, error) =>
+      this.callFunction(context, key, values, error)
     );
   }
 
   private callFunction(
     context: MessageContext,
     key: K,
-    values: JoinValues
+    values: JoinValues,
+    error: Error | undefined
   ): boolean | Promise<boolean> {
+    if (error !== undefined) return this.#function.join(context, this, key, [], [], this, error);
     const joinType = (this.config() as JoinStreamConfig).joinType;
     const left = (values[0] ?? []) as L[];
     const right = (values[1] ?? []) as R[];
@@ -135,7 +140,7 @@ export class JoinStream<K, L, R, O>
       (joinType === JoinType.Left && left.length > 0) ||
       (joinType === JoinType.Right && right.length > 0) ||
       joinType === JoinType.Outer;
-    return canCall ? this.#function.join(context, this, key, left, right, this) : false;
+    return canCall ? this.#function.join(context, this, key, left, right, this, undefined) : false;
   }
 }
 

@@ -17,7 +17,7 @@ export class RuntimeCallerFactory {
             service.defaultCallSemantics ??
             DEFAULT_CALL_SEMANTICS;
         if ("functionCall" in semantics) {
-            return new FunctionCaller(consumer, semantics.functionCall.async);
+            return new FunctionCaller(consumer);
         }
         if ("taskPool" in semantics) {
             const pool = this.#options.taskPools.get(semantics.taskPool.poolName);
@@ -41,5 +41,5 @@ export class RuntimeCallerFactory {
         });
     }
 }
-const DEFAULT_CALL_SEMANTICS = { functionCall: { async: false } };
+const DEFAULT_CALL_SEMANTICS = { functionCall: {} };
 //# sourceMappingURL=caller-factory.js.map

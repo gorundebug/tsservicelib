@@ -84,6 +84,7 @@ const icons = {
 const transformationIcons: Readonly<Record<string, string>> = {
   Input: icons.input,
   Map: icons.map,
+  Convert: icons.map,
   Filter: icons.filter,
   Join: icons.join,
   MultiJoin: icons.join,

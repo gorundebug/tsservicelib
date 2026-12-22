@@ -28,13 +28,13 @@ export interface KeyByFunction<T, K, V> {
     keyBy(context: MessageContext, stream: Stream, value: Readonly<T>, out: Collector<KeyValue<K, V>>): Completion;
 }
 export interface JoinFunction<K, L, R, O> {
-    join(context: MessageContext, stream: Stream, key: K, left: readonly Readonly<L>[], right: readonly Readonly<R>[], out: Collector<O>): boolean | Promise<boolean>;
+    join(context: MessageContext, stream: Stream, key: K, left: readonly Readonly<L>[], right: readonly Readonly<R>[], out: Collector<O>, error: Error | undefined): boolean | Promise<boolean>;
 }
 export interface MapFunction<T, R> {
     map(context: MessageContext, stream: Stream, value: Readonly<T>, out: Collector<R>): Completion;
 }
 export interface MultiJoinFunction<K, T, R> {
-    multiJoin(context: MessageContext, stream: Stream, key: K, values: readonly [readonly Readonly<T>[], ...(readonly (readonly unknown[])[])], out: Collector<R>): boolean | Promise<boolean>;
+    multiJoin(context: MessageContext, stream: Stream, key: K, values: readonly [readonly Readonly<T>[], ...(readonly (readonly unknown[])[])], out: Collector<R>, error: Error | undefined): boolean | Promise<boolean>;
 }
 export interface ProcessFunction<T, R, E> {
     process(context: MessageContext, stream: Stream, value: Readonly<T>, out: Collector<R>, errorOut: Collector<E>): Completion;

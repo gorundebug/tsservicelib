@@ -5,13 +5,9 @@ import { test } from "node:test";
 import { makeSplitStream } from "@gorundebug/tsservicelib/operators";
 import {
   ConsumedStream,
-  FunctionCaller,
   MessageContext,
   ServiceStream,
-  type Caller,
-  type CallerFactory,
   type SplitStreamConfig,
-  type Stream,
   type StreamConfig,
   type TypedStreamConsumer
 } from "@gorundebug/tsservicelib/runtime";
@@ -33,12 +29,6 @@ function streamConfig(id: number, name: string): StreamConfig {
   };
 }
 
-class ClassifiedCallerFactory implements CallerFactory {
-  public create<T>(_source: Stream, consumer: TypedStreamConsumer<T>): Caller<T> {
-    return new FunctionCaller(consumer, consumer.name.startsWith("async"));
-  }
-}
-
 class RecordingStream<T> extends ServiceStream implements TypedStreamConsumer<T> {
   readonly #events: string[];
   public readonly records: { readonly context: MessageContext; readonly value: T }[] = [];
@@ -58,7 +48,7 @@ class RecordingStream<T> extends ServiceStream implements TypedStreamConsumer<T>
   }
 }
 
-await test("split validates branches once and dispatches async branches first stably", () => {
+await test("split validates branches once and dispatches ordered branches first stably", () => {
   const sourceConfig = streamConfig(1, "source");
   const splitConfig: SplitStreamConfig = {
     ...streamConfig(2, "fanOut"),
@@ -70,7 +60,10 @@ await test("split validates branches once and dispatches async branches first st
   const asyncSecondConfig = streamConfig(5, "async-second");
   const environment = makeTestEnvironment(
     [sourceConfig, splitConfig, directConfig, asyncFirstConfig, asyncSecondConfig],
-    { callerFactory: new ClassifiedCallerFactory() }
+    { links: [
+      { from: 2, to: 4, order: 1, properties: new Properties() },
+      { from: 2, to: 5, order: 2, properties: new Properties() }
+    ] }
   );
   const source = new ConsumedStream<{ id: number }>(sourceConfig, environment, makeTestSerde());
   const split = makeSplitStream(splitConfig, source);

@@ -34,7 +34,6 @@ await test("task pool caller schedules delivery and reports rejection without th
   await pool.stop(context);
   caller.consume(context, 2);
 
-  assert.equal(caller.isAsync(), true);
   assert.deepEqual(values, [1]);
   assert.equal(errors.length, 1);
 });

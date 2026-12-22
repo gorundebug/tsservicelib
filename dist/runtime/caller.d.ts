@@ -6,19 +6,16 @@ export type CallerRejectionHandler = (error: unknown) => void;
 export declare class TaskPoolCaller<T> implements Caller<T> {
     #private;
     constructor(pool: TaskPoolLike, consumer: Consumer<T>, onRejected?: CallerRejectionHandler);
-    isAsync(): boolean;
     consume(context: MessageContext, value: T): void;
 }
 export declare class PriorityTaskPoolCaller<T> implements Caller<T> {
     #private;
     constructor(pool: PriorityTaskPoolLike, consumer: Consumer<T>, defaultPriority: number, onRejected?: CallerRejectionHandler);
-    isAsync(): boolean;
     consume(context: MessageContext, value: T): void;
 }
 export declare class ParallelCaller<T> implements Caller<T> {
     #private;
     constructor(tasks: RuntimeTaskRegistry, consumer: Consumer<T>);
-    isAsync(): boolean;
     consume(context: MessageContext, value: T): void;
 }
 //# sourceMappingURL=caller.d.ts.map

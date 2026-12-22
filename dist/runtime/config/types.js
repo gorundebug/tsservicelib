@@ -12,6 +12,7 @@ const transformationNames = {
     Join: "join",
     KeyBy: "keyBy",
     Map: "map",
+    Convert: "convert",
     Merge: "merge",
     MultiJoin: "multiJoin",
     Process: "process",
@@ -36,6 +37,17 @@ export const JoinStorageType = {
     RocksDB: 2,
     Aerospike: 3
 };
+export function joinStorageType(group) {
+    if (Object.keys(group).length !== 1)
+        throw new Error("exactly one join storage must be specified");
+    if (group.hashMap !== undefined)
+        return JoinStorageType.HashMap;
+    if (group.rocksdb !== undefined && group.rocksdb.path.trim())
+        return JoinStorageType.RocksDB;
+    if (group.aerospike !== undefined && group.aerospike.hosts.trim() && group.aerospike.namespace.trim() && group.aerospike.set.trim() && Number.isSafeInteger(group.aerospike.timeoutMs) && group.aerospike.timeoutMs > 0)
+        return JoinStorageType.Aerospike;
+    throw new Error("invalid join storage configuration");
+}
 export const DataConnectorType = {
     Undefined: 0,
     HTTP: 1,

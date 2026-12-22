@@ -1,6 +1,6 @@
 import type {
   CanonicalConfig,
-  JoinStorageType,
+  JoinStorageGroup,
   ServiceConfig
 } from "../../runtime/config/types.js";
 import { RuntimeConfig } from "../../runtime/config/runtime-config.js";
@@ -151,12 +151,12 @@ export class TemporalWorkflowEnvironment implements RuntimeEnvironment {
   }
 
   public createKeyValueJoinStorage<K>(
-    storageType: JoinStorageType,
+    group: JoinStorageGroup,
     config: JoinStorageConfig,
     stream: RuntimeStream
   ): JoinStorage<K> {
     void stream;
-    return makeJoinStorage(storageType, this, config);
+    return makeJoinStorage(group, this, config);
   }
 
   public storages(): readonly Storage[] {
@@ -517,9 +517,6 @@ class WorkflowInstrumentedCaller<T> implements Caller<T> {
     private readonly traceAttributes: readonly Attribute[]
   ) {}
 
-  public isAsync(): boolean {
-    return this.caller.isAsync();
-  }
 
   public consume(context: MessageContext, value: T): void | Promise<void> {
     this.recordCall(context);

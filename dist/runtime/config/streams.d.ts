@@ -1,8 +1,10 @@
-import type { CaseStreamConfig, CycleLinkStreamConfig, DelayStreamConfig, FilterStreamConfig, FlatMapIterableStreamConfig, FlatMapStreamConfig, InputStreamConfig, SubStreamConfig, JoinStreamConfig, KeyByStreamConfig, MapStreamConfig, MergeStreamConfig, MultiJoinStreamConfig, ProcessStreamConfig, SinkStreamConfig, QueryStreamConfig, SplitStreamConfig, StreamConfig, WhenStreamConfig } from "./types.js";
+import type { CaseStreamConfig, CycleLinkStreamConfig, DelayStreamConfig, FilterStreamConfig, FlatMapIterableStreamConfig, FlatMapStreamConfig, InputStreamConfig, SubStreamConfig, JoinStreamConfig, KeyByStreamConfig, MapStreamConfig, ConvertStreamConfig, MergeStreamConfig, MultiJoinStreamConfig, ProcessStreamConfig, SinkStreamConfig, QueryStreamConfig, SplitStreamConfig, StreamConfig, WhenStreamConfig } from "./types.js";
 export declare function isInputStreamConfig(value: StreamConfig): value is InputStreamConfig;
 export declare function requireInputStreamConfig(value: StreamConfig | undefined): InputStreamConfig;
 export declare function isSubStreamConfig(value: StreamConfig): value is SubStreamConfig;
 export declare function requireSubStreamConfig(value: StreamConfig | undefined): SubStreamConfig;
+export declare function isConvertStreamConfig(value: StreamConfig): value is ConvertStreamConfig;
+export declare function requireConvertStreamConfig(value: StreamConfig | undefined): ConvertStreamConfig;
 export declare function isMapStreamConfig(value: StreamConfig): value is MapStreamConfig;
 export declare function requireMapStreamConfig(value: StreamConfig | undefined): MapStreamConfig;
 export declare function isFilterStreamConfig(value: StreamConfig): value is FilterStreamConfig;

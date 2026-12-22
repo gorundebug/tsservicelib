@@ -42,6 +42,7 @@ export type TransformationType =
   | "Join"
   | "KeyBy"
   | "Map"
+  | "Convert"
   | "Merge"
   | "MultiJoin"
   | "Process"
@@ -63,6 +64,7 @@ export type TransformationName =
   | "join"
   | "keyBy"
   | "map"
+  | "convert"
   | "merge"
   | "multiJoin"
   | "process"
@@ -84,6 +86,7 @@ const transformationNames: Readonly<Record<TransformationType, TransformationNam
   Join: "join",
   KeyBy: "keyBy",
   Map: "map",
+  Convert: "convert",
   Merge: "merge",
   MultiJoin: "multiJoin",
   Process: "process",
@@ -119,6 +122,11 @@ export interface FunctionConfig {
 
 export interface MapStreamConfig extends StreamConfig, FunctionConfig {
   readonly type: "Map";
+  readonly valueType: string;
+}
+
+export interface ConvertStreamConfig extends StreamConfig {
+  readonly type: "Convert";
   readonly valueType: string;
 }
 
@@ -175,11 +183,40 @@ export const JoinStorageType = {
 
 export type JoinStorageType = (typeof JoinStorageType)[keyof typeof JoinStorageType];
 
+export type HashMapJoinStorageConfig = Record<string, never>;
+
+export interface RocksDBJoinStorageConfig {
+  readonly path: string;
+}
+
+export interface AerospikeJoinStorageConfig {
+  readonly hosts: string;
+  readonly namespace: string;
+  readonly set: string;
+  readonly username: string;
+  readonly password: string;
+  readonly timeoutMs: number;
+}
+
+export type JoinStorageGroup =
+  | { readonly hashMap: HashMapJoinStorageConfig; readonly rocksdb?: never; readonly aerospike?: never }
+  | { readonly rocksdb: RocksDBJoinStorageConfig; readonly hashMap?: never; readonly aerospike?: never }
+  | { readonly aerospike: AerospikeJoinStorageConfig; readonly hashMap?: never; readonly rocksdb?: never };
+
+export function joinStorageType(group: JoinStorageGroup): JoinStorageType {
+  if (Object.keys(group).length !== 1) throw new Error("exactly one join storage must be specified");
+  if (group.hashMap !== undefined) return JoinStorageType.HashMap;
+  if (group.rocksdb !== undefined && group.rocksdb.path.trim()) return JoinStorageType.RocksDB;
+  if (group.aerospike !== undefined && group.aerospike.hosts.trim() && group.aerospike.namespace.trim() && group.aerospike.set.trim() && Number.isSafeInteger(group.aerospike.timeoutMs) && group.aerospike.timeoutMs > 0) return JoinStorageType.Aerospike;
+  throw new Error("invalid join storage configuration");
+}
+
+
 export interface JoinStreamConfig extends StreamConfig, FunctionConfig {
   readonly type: "Join";
   readonly valueType: string;
   readonly joinType: JoinType;
-  readonly joinStorage: JoinStorageType;
+  readonly joinStorage: JoinStorageGroup;
   readonly ttl: number;
   readonly renewTTL: boolean;
 }
@@ -187,7 +224,7 @@ export interface JoinStreamConfig extends StreamConfig, FunctionConfig {
 export interface MultiJoinStreamConfig extends StreamConfig, FunctionConfig {
   readonly type: "MultiJoin";
   readonly valueType: string;
-  readonly joinStorage: JoinStorageType;
+  readonly joinStorage: JoinStorageGroup;
   readonly ttl: number;
   readonly renewTTL: boolean;
 }
@@ -236,6 +273,7 @@ export type AnyStreamConfig =
   | InputStreamConfig
   | SubStreamConfig
   | MapStreamConfig
+  | ConvertStreamConfig
   | FilterStreamConfig
   | JoinStreamConfig
   | MultiJoinStreamConfig
@@ -460,9 +498,7 @@ export interface PoolConfig {
   readonly properties: Properties;
 }
 
-export interface FunctionCallSemanticsConfig {
-  readonly async: boolean;
-}
+export type FunctionCallSemanticsConfig = Readonly<Record<string, never>>;
 
 export interface TaskPoolCallSemanticsConfig {
   readonly poolName: string;
@@ -484,6 +520,7 @@ export type CallSemanticsGroup =
 export interface LinkConfig {
   readonly from: number;
   readonly to: number;
+  readonly order?: number | undefined;
   readonly callSemantics?: CallSemanticsGroup | undefined;
   readonly properties: Properties;
 }
@@ -596,6 +633,11 @@ export interface MapStreamConfigDocument extends StreamConfigDocumentBase, Funct
   readonly valueType: string;
 }
 
+export interface ConvertStreamConfigDocument extends StreamConfigDocumentBase {
+  readonly type: 20 | "Convert";
+  readonly valueType: string;
+}
+
 export interface FilterStreamConfigDocument
   extends StreamConfigDocumentBase, FunctionConfigDocument {
   readonly type: 3 | "Filter";
@@ -605,7 +647,7 @@ export interface JoinStreamConfigDocument extends StreamConfigDocumentBase, Func
   readonly type: 4 | "Join";
   readonly valueType: string;
   readonly joinType: JoinType;
-  readonly joinStorage: JoinStorageType;
+  readonly joinStorage: JoinStorageGroup;
   readonly ttl: number;
   readonly renewTTL: boolean;
 }
@@ -614,7 +656,7 @@ export interface MultiJoinStreamConfigDocument
   extends StreamConfigDocumentBase, FunctionConfigDocument {
   readonly type: 5 | "MultiJoin";
   readonly valueType: string;
-  readonly joinStorage: JoinStorageType;
+  readonly joinStorage: JoinStorageGroup;
   readonly ttl: number;
   readonly renewTTL: boolean;
 }
@@ -799,7 +841,7 @@ export interface LinkConfigDocument {
   readonly callSemantics?: CallSemanticsDocument | undefined;
   readonly poolName?: string | undefined;
   readonly priority?: number | undefined;
-  readonly async?: boolean | undefined;
+  readonly order?: number | undefined;
   readonly idDataConnector?: number | undefined;
   readonly [property: string]: unknown;
 }

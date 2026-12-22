@@ -4,6 +4,7 @@ import { test } from "node:test";
 
 import {
   makeFlatMapIterableStream,
+  makeConvertStream,
   type IndexedIterable
 } from "@gorundebug/tsservicelib/operators";
 import {
@@ -114,4 +115,22 @@ await test("FlatMapIterable string uint8 mode emits UTF-8 bytes", async () => {
   await source.emit(new MessageContext(), "é");
 
   assert.deepEqual(result.values, [0xc3, 0xa9]);
+});
+
+await test("Convert forwards a statically assignable value without copying", async () => {
+  const sourceConfig = config(1, "source", "Input");
+  const streamConfig = { ...config(2, "convert", "Convert"), valueType: "test.Item" } as const;
+  const resultConfig = config(3, "result", "Sink");
+  const environment = makeTestEnvironment([sourceConfig, streamConfig, resultConfig]);
+  registerTestSerdeType(environment, "test.Item", (value): value is { id: number } =>
+    typeof value === "object" && value !== null && "id" in value && typeof value.id === "number");
+  const source = new ConsumedStream<{ id: number; extra: string }>(sourceConfig, environment, makeTestSerde());
+  const stream = makeConvertStream(streamConfig, source,
+    (value: { id: number; extra: string }): { id: number } => value);
+  const result = new RecordingConsumer<{ id: number }>(resultConfig, environment);
+  stream.setConsumer(result);
+  const item = { id: 1, extra: "preserved" };
+  await source.emit(new MessageContext(), item);
+  assert.deepEqual(result.values, [item]);
+  assert.equal(result.values[0], item);
 });

@@ -216,14 +216,14 @@ await test("runtime config resolves error stream references without separate con
         {
           from: -10,
           to: 11,
-          callSemantics: { functionCall: { async: true } },
+          callSemantics: { functionCall: {} },
           properties: new Properties()
         }
       ]
     };
     const runtime = new RuntimeConfig(config);
     assert.equal(runtime.streamById(-10), undefined);
-    assert.deepEqual(runtime.link(-10, 11)?.callSemantics, { functionCall: { async: true } });
+    assert.deepEqual(runtime.link(-10, 11)?.callSemantics, { functionCall: {} });
     assert.equal(runtime.link(10, 11), undefined);
     assert.throws(
       () => new RuntimeConfig({ ...config, streams: config.streams.slice(1) }),

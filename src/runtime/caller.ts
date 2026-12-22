@@ -20,9 +20,6 @@ export class TaskPoolCaller<T> implements Caller<T> {
     this.#onRejected = onRejected;
   }
 
-  public isAsync(): boolean {
-    return true;
-  }
 
   public consume(context: MessageContext, value: T): void {
     try {
@@ -51,9 +48,6 @@ export class PriorityTaskPoolCaller<T> implements Caller<T> {
     this.#onRejected = onRejected;
   }
 
-  public isAsync(): boolean {
-    return true;
-  }
 
   public consume(context: MessageContext, value: T): void {
     try {
@@ -75,9 +69,6 @@ export class ParallelCaller<T> implements Caller<T> {
     this.#consumer = consumer;
   }
 
-  public isAsync(): boolean {
-    return true;
-  }
 
   public consume(context: MessageContext, value: T): void {
     this.#tasks.admitDetachedWithContext(context, async (signal) => {

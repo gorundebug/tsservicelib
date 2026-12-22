@@ -1,3 +1,5 @@
+import { JoinStorageType, joinStorageType } from "../config/types.js";
+import { makeExternalJoinStorage } from "../store/join-payload.js";
 import { callerMetadata } from "../caller-metadata.js";
 import { CountedCaller } from "../counted-caller.js";
 import { DelayPool } from "../pool/index.js";
@@ -68,7 +70,9 @@ export class ServiceRuntimeEnvironment {
     registerConfigListener(listener) {
         const service = this.serviceConfig();
         this.registerNodeConfigListener(listener, {
-            kind: "service", id: service.id, name: service.name,
+            kind: "service",
+            id: service.id,
+            name: service.name,
             initialGeneration: this.#config.current().generation()
         });
     }
@@ -275,8 +279,14 @@ export class ServiceRuntimeEnvironment {
         }
         this.#storages.add(storage);
     }
-    createKeyValueJoinStorage(storageType, config, stream) {
-        return this.#joinStorageFactory?.(storageType, config, stream);
+    createKeyValueJoinStorage(group, config, stream, options) {
+        const storageType = joinStorageType(group);
+        const custom = this.#joinStorageFactory?.(storageType, config, stream);
+        if (custom !== undefined)
+            return custom;
+        if (storageType === JoinStorageType.HashMap)
+            return undefined;
+        return makeExternalJoinStorage(group, this, config, options);
     }
     addDataSource(dataSource) {
         this.#dataSources.set(dataSource.id, dataSource);
@@ -423,9 +433,6 @@ class InstrumentedCaller {
         this.recordCall = recordCall;
         this.tracer = tracer;
         this.traceAttributes = traceAttributes;
-    }
-    isAsync() {
-        return this.caller.isAsync();
     }
     consume(context, value) {
         this.recordCall(context);

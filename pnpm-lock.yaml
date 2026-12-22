@@ -23,6 +23,9 @@ importers:
       '@grpc/grpc-js':
         specifier: 1.14.4
         version: 1.14.4
+      '@harperfast/rocksdb-js':
+        specifier: 2.12.0
+        version: 2.12.0
       '@nats-io/jetstream':
         specifier: 3.5.0
         version: 3.5.0
@@ -89,6 +92,9 @@ importers:
       '@types/ms':
         specifier: 2.1.0
         version: 2.1.0
+      aerospike:
+        specifier: 7.0.1
+        version: 7.0.1
       croner:
         specifier: 10.0.1
         version: 10.0.1
@@ -143,6 +149,31 @@ importers:
         version: 8.67.0(eslint@10.8.1(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)
 
 packages:
+
+  '@aerospike/prebuild-darwin-arm64@7.0.0':
+    resolution: {integrity: sha512-0W8ecKfH2FZ9cHSX2jUdRrL8xDONBUqYYH5Ukt7XoZJNe+WXXm6d9BUyBYLyLY9G2j7EaLYVeTboNZ8tuJS47A==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@aerospike/prebuild-darwin-x64@7.0.0':
+    resolution: {integrity: sha512-JfujCdsmm9fJuqEB5ZRybV7JzrSsMPpMyprdOzpto0EUh4lHwKWfItYhHXizGipbi5gLvgAWYmPJGGLzOqXncw==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@aerospike/prebuild-linux-arm64@7.0.0':
+    resolution: {integrity: sha512-NJc7AvM2x+pMAdNYid2pNDyIRKjbbcVTkdAdIlMOcnqx5idxW+Ield7QqZ+/SX9LhRnglDPu9OrP7Bi3WSDABg==}
+    cpu: [arm64]
+    os: [linux]
+
+  '@aerospike/prebuild-linux-x64@7.0.0':
+    resolution: {integrity: sha512-fAaLiqYiiKa6SvTFuRGj24HK96AcsodRI95xwJXcTfX3O5SDxBoWpdmXbJhRjlaq4krnUU3yFqwmEGty4AgFnw==}
+    cpu: [x64]
+    os: [linux]
+
+  '@aerospike/prebuild-win32-x64@7.0.0':
+    resolution: {integrity: sha512-CMK90b47WQi0XdaUCLBUurtouXuCR5GcZQ8ZoOlFPoDooCHbWMpVZ7mDfMhuMJ4mebIE2BX0OgKqgopzSUX5aA==}
+    cpu: [x64]
+    os: [win32]
 
   '@aws-sdk/checksums@3.1002.5':
     resolution: {integrity: sha512-OHlfkNzDFjYnwNPABhwAkDTUi0HPjfsKUHJDR0bSMORpCXNzRpInPCNCIT08xKDhjaPlcLJ+2Av+Sk7hHnuC8A==}
@@ -269,6 +300,66 @@ packages:
   '@grpc/proto-loader@0.8.1':
     resolution: {integrity: sha512-wtF6h+DY6M3YaDBPAmvuuA6jV8Sif9MjtOI5euKFWRgCDl5PeDpPsHR9u2l6St5ceY8AZgoNDww5+HvEsXFsGg==}
     engines: {node: '>=6'}
+    hasBin: true
+
+  '@harperfast/extended-iterable@1.0.5':
+    resolution: {integrity: sha512-4ScXlphaKEa49RpHmqwATq9QI9aUTdWVYDlJkzxhsD7ShJP+pHCYLznMO9n/wREY8jPjRZ59wLJY6HM5yB5Gkw==}
+
+  '@harperfast/rocksdb-js-darwin-arm64@2.12.0':
+    resolution: {integrity: sha512-FKD53RHsloAmO3v60Z5xcxub8S0y1v6Z5KNcaE3c8O0hf/xj8jtL4YBSgwjVx4y8rxppCIkeIo9U58uvfTcc9Q==}
+    engines: {node: ^22.18.0 || >=24.0.0}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@harperfast/rocksdb-js-darwin-x64@2.12.0':
+    resolution: {integrity: sha512-B+4lwe8SMLnq8erC9nTCsBr0W6rr++BCp0zPC60ZYWFU5Vrdw0vx/o4e9RMricE3CrXeAIObG61nYuOqoPkVRg==}
+    engines: {node: ^22.18.0 || >=24.0.0}
+    cpu: [x64]
+    os: [darwin]
+
+  '@harperfast/rocksdb-js-linux-arm64-glibc@2.12.0':
+    resolution: {integrity: sha512-X/O9a8SSS87k4ODnaoy46pIFydTg0G6fdeWwruhplndn3WWckduQSYeeG56cndCBu8XtGpJoQCg01wf3h4spWw==}
+    engines: {node: ^22.18.0 || >=24.0.0}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@harperfast/rocksdb-js-linux-arm64-musl@2.12.0':
+    resolution: {integrity: sha512-AH86sZBvJJw8xhd0SkrdtGKOipr8074C55cnB24F9YXRfY6mg3vA9xBvgm8rh/rxP5FFq66uabg4m6qDALMrqw==}
+    engines: {node: ^22.18.0 || >=24.0.0}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@harperfast/rocksdb-js-linux-x64-glibc@2.12.0':
+    resolution: {integrity: sha512-T6wSmCZDDHBhAVGGiduV+pVd0aMC/cG1+b3dA55Ip6X46UehJIN++Dxh0kg0ZO0NbFlqHDYk02kpqruZQSmOMA==}
+    engines: {node: ^22.18.0 || >=24.0.0}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@harperfast/rocksdb-js-linux-x64-musl@2.12.0':
+    resolution: {integrity: sha512-7/SotxVHG8pZpEMtlBwH5EbT3957IWrrTLOivKhLB/UUy415HgMAkz261H3aiOC9lSKFR1jzyHJg9REFcjFavw==}
+    engines: {node: ^22.18.0 || >=24.0.0}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@harperfast/rocksdb-js-win32-arm64@2.12.0':
+    resolution: {integrity: sha512-8Xi/swZ+N/9V31MzjxVxKiRc7hVNn5nSvgM0k6WBl+Q/luiwtuj/XlwztnHEnJ3QRLlw/Ev/3C9jsAGILGmTlw==}
+    engines: {node: ^22.18.0 || >=24.0.0}
+    cpu: [arm64]
+    os: [win32]
+
+  '@harperfast/rocksdb-js-win32-x64@2.12.0':
+    resolution: {integrity: sha512-AfoX3hNzqIpiYG5Nj9/dAn6AK0gyj9WdevC/90hFALfJXEqBx4Bd2LvMgj70nFr2SI49I5O8twPLMhw68C456Q==}
+    engines: {node: ^22.18.0 || >=24.0.0}
+    cpu: [x64]
+    os: [win32]
+
+  '@harperfast/rocksdb-js@2.12.0':
+    resolution: {integrity: sha512-v/oVYp1zzxvWpz0sJAt2q3BusUjP+uJl75DKznpDKTfNwbfnQhzHTcfB9peUYRejb8BeeUtt8pfz4Y3JSEvufA==}
+    engines: {node: ^22.18.0 || >=24.0.0}
     hasBin: true
 
   '@humanfs/core@0.19.2':
@@ -438,6 +529,36 @@ packages:
     resolution: {integrity: sha512-uwPAhccfFJlsfCxMYTwOdVfOz3xqyj8xYL3zJj8f0pb30tLohnnFPhLuqp4/qoEz8sNxe4SESZedcBojRefIzg==}
     engines: {node: '>=18'}
     hasBin: true
+
+  '@msgpackr-extract/msgpackr-extract-darwin-arm64@3.0.7':
+    resolution: {integrity: sha512-2zPHLn+MuGJ6GP/5jDrwa9Jy0CI+D3Ibpvopf5SFfmc1G9gdofR4uB7YrJAAp4vodn/7iDOciyv8bgkRPLw7cA==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@msgpackr-extract/msgpackr-extract-darwin-x64@3.0.7':
+    resolution: {integrity: sha512-of1miwFfEdgs5nythewsEoocfpbjzUf8PC996YDe3kAyv0ZJiMJs5NXlYhE6IdjxfNEPqUXj/BYBnpD8kRdfeQ==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@msgpackr-extract/msgpackr-extract-linux-arm64@3.0.7':
+    resolution: {integrity: sha512-jcRydYARTW0gX5idJhxV7m3KkRUD7KtZLYFF1ZY18HrPqpGY0TCqPUTJCwka2kVfVOwfKs3ZmlPSmQb4S6xj7w==}
+    cpu: [arm64]
+    os: [linux]
+
+  '@msgpackr-extract/msgpackr-extract-linux-arm@3.0.7':
+    resolution: {integrity: sha512-aDPbiEkFHs3H68705JKxJ15IT41wFdvDhba1pL8ygfdoshboL5dsXtiu76/CqhLWYneE+9hwBE+0abqNOiQ4Bw==}
+    cpu: [arm]
+    os: [linux]
+
+  '@msgpackr-extract/msgpackr-extract-linux-x64@3.0.7':
+    resolution: {integrity: sha512-A9xOmARctmUvHrBj5GGzGAigsZFnqE4kld5oprX3PyPbkVALV4jwBc17gPZrhSOvnXQc81hE9K7S2hDUCgialA==}
+    cpu: [x64]
+    os: [linux]
+
+  '@msgpackr-extract/msgpackr-extract-win32-x64@3.0.7':
+    resolution: {integrity: sha512-PRBiOqK4mcR0rvm6nybO7pSOYRR2Zza0+43UK2IvbVGelzMqZViiZJmOWGuWOX678QKESO6YrHx36z43nSS6iQ==}
+    cpu: [x64]
+    os: [win32]
 
   '@nats-io/jetstream@3.5.0':
     resolution: {integrity: sha512-+auzo9mYvcsqq+H1ZBdSslkiPF96W4zbqpAT9Ni6ComcaA+j9cLpGGYYWpDqJCRrArZ8AxVAYvd7IxukZ/9z7w==}
@@ -1016,6 +1137,12 @@ packages:
     engines: {node: '>=0.4.0'}
     hasBin: true
 
+  aerospike@7.0.1:
+    resolution: {integrity: sha512-Jf40UJ82vr0pcUjAEIMJHutnpJVY3gwNeUcjA0wQfEMEL53hJD6tL42lLQQlYLn8B49MnW/c2atE/jginW2EPA==}
+    engines: {node: '>=4'}
+    cpu: [x64, arm64]
+    os: [linux, darwin, win32]
+
   agent-base@7.1.4:
     resolution: {integrity: sha512-MnA+YT8fwfJPgBx3m60MNqakm30XOkyIoH1y6huTQvC0PwZG7ki8NacLBcrPbNoo8vEZy7Jpuk7+jMO+CUovTQ==}
     engines: {node: '>= 14'}
@@ -1427,6 +1554,13 @@ packages:
     resolution: {integrity: sha512-kh8ARjh8rMN7Du2igDRO9QJnqCb2xYTJxyQYK7vJJS4TvLLmsbyhiKpSW+t+y26gyOyMd0riphX0GeWKU3ky5g==}
     engines: {node: '>=12.13'}
 
+  msgpackr-extract@3.0.7:
+    resolution: {integrity: sha512-/dOQboWnkR1cjm88XyH/cGSivECGgyQu3814+bNUAq5wACQC8Ya/CViB9WApvWJ5Hya/JJQQmUeBFOZj8MLjGA==}
+    hasBin: true
+
+  msgpackr@2.1.4:
+    resolution: {integrity: sha512-TvP18sX5U3MXoHHSUZen/FagaNTEJObyb8OlnJcNbqN6Ux/oCwYJrHhCOzi31bItyW/Efz1IDnRDKQ23j4ZuvA==}
+
   nan@2.28.0:
     resolution: {integrity: sha512-fTsDz99OTq2sVePhGdp4qQhggZFtKr64ZNVyVajRKtMOkJxYekplBh577PiJB12v/D3s2E5cGtOI45LWp6rnLQ==}
 
@@ -1452,6 +1586,10 @@ packages:
       encoding:
         optional: true
 
+  node-gyp-build-optional-packages@5.2.2:
+    resolution: {integrity: sha512-s+w+rBWnpTMwSFbaE0UXsRlg7hU4FjekKU4eyAih5T8nJuNZT1nNsskXpxmeqSK9UzkBl6UgRlnKc8hz8IEqOw==}
+    hasBin: true
+
   node-releases@2.0.53:
     resolution: {integrity: sha512-D9UOmYG3UH1V+ENW56t5QXBwJw1YEY18ruVeus89Rw+SyIgjPkCO84bRzO3uNIYosJbNwiabWVn48o3uJLjxFQ==}
     engines: {node: '>=18'}
@@ -1464,6 +1602,9 @@ packages:
   optionator@0.9.4:
     resolution: {integrity: sha512-6IpQ7mKUxRcZNLIObR0hz7lxsapSSIYNZJwXPGeF0mTVqGKFIXj1DQcMoT22S3ROcLyY/rz0PWaWZ9ayWmad9g==}
     engines: {node: '>= 0.8.0'}
+
+  ordered-binary@1.6.3:
+    resolution: {integrity: sha512-Bc8LnA2x4ZHRQ9LjCm/NOdD3+CTQPhGNu8m7/6+ERtiB6Bb/fn7nCySwcmAC+5WCqwelpSAQgo1VX9BGpsC0tQ==}
 
   p-limit@3.1.0:
     resolution: {integrity: sha512-TYOanM3wGwNGsZN2cVTYPArw454xnXj5qmWF1bEoAc4+cU/ol7GVh7odevjp1FNHduHc3KZMcFduxU5Xc6uJRQ==}
@@ -1811,6 +1952,21 @@ packages:
 
 snapshots:
 
+  '@aerospike/prebuild-darwin-arm64@7.0.0':
+    optional: true
+
+  '@aerospike/prebuild-darwin-x64@7.0.0':
+    optional: true
+
+  '@aerospike/prebuild-linux-arm64@7.0.0':
+    optional: true
+
+  '@aerospike/prebuild-linux-x64@7.0.0':
+    optional: true
+
+  '@aerospike/prebuild-win32-x64@7.0.0':
+    optional: true
+
   '@aws-sdk/checksums@3.1002.5':
     dependencies:
       '@aws-sdk/core': 3.981.0
@@ -2033,6 +2189,47 @@ snapshots:
       protobufjs: 7.6.5
       yargs: 17.7.3
 
+  '@harperfast/extended-iterable@1.0.5': {}
+
+  '@harperfast/rocksdb-js-darwin-arm64@2.12.0':
+    optional: true
+
+  '@harperfast/rocksdb-js-darwin-x64@2.12.0':
+    optional: true
+
+  '@harperfast/rocksdb-js-linux-arm64-glibc@2.12.0':
+    optional: true
+
+  '@harperfast/rocksdb-js-linux-arm64-musl@2.12.0':
+    optional: true
+
+  '@harperfast/rocksdb-js-linux-x64-glibc@2.12.0':
+    optional: true
+
+  '@harperfast/rocksdb-js-linux-x64-musl@2.12.0':
+    optional: true
+
+  '@harperfast/rocksdb-js-win32-arm64@2.12.0':
+    optional: true
+
+  '@harperfast/rocksdb-js-win32-x64@2.12.0':
+    optional: true
+
+  '@harperfast/rocksdb-js@2.12.0':
+    dependencies:
+      '@harperfast/extended-iterable': 1.0.5
+      msgpackr: 2.1.4
+      ordered-binary: 1.6.3
+    optionalDependencies:
+      '@harperfast/rocksdb-js-darwin-arm64': 2.12.0
+      '@harperfast/rocksdb-js-darwin-x64': 2.12.0
+      '@harperfast/rocksdb-js-linux-arm64-glibc': 2.12.0
+      '@harperfast/rocksdb-js-linux-arm64-musl': 2.12.0
+      '@harperfast/rocksdb-js-linux-x64-glibc': 2.12.0
+      '@harperfast/rocksdb-js-linux-x64-musl': 2.12.0
+      '@harperfast/rocksdb-js-win32-arm64': 2.12.0
+      '@harperfast/rocksdb-js-win32-x64': 2.12.0
+
   '@humanfs/core@0.19.2':
     dependencies:
       '@humanfs/types': 0.15.0
@@ -2214,6 +2411,24 @@ snapshots:
     transitivePeerDependencies:
       - encoding
       - supports-color
+
+  '@msgpackr-extract/msgpackr-extract-darwin-arm64@3.0.7':
+    optional: true
+
+  '@msgpackr-extract/msgpackr-extract-darwin-x64@3.0.7':
+    optional: true
+
+  '@msgpackr-extract/msgpackr-extract-linux-arm64@3.0.7':
+    optional: true
+
+  '@msgpackr-extract/msgpackr-extract-linux-arm@3.0.7':
+    optional: true
+
+  '@msgpackr-extract/msgpackr-extract-linux-x64@3.0.7':
+    optional: true
+
+  '@msgpackr-extract/msgpackr-extract-win32-x64@3.0.7':
+    optional: true
 
   '@nats-io/jetstream@3.5.0':
     dependencies:
@@ -2866,6 +3081,16 @@ snapshots:
 
   acorn@8.18.0: {}
 
+  aerospike@7.0.1:
+    dependencies:
+      minimatch: 10.2.6
+    optionalDependencies:
+      '@aerospike/prebuild-darwin-arm64': 7.0.0
+      '@aerospike/prebuild-darwin-x64': 7.0.0
+      '@aerospike/prebuild-linux-arm64': 7.0.0
+      '@aerospike/prebuild-linux-x64': 7.0.0
+      '@aerospike/prebuild-win32-x64': 7.0.0
+
   agent-base@7.1.4: {}
 
   ajv-formats@2.1.1(ajv@8.20.0):
@@ -3210,6 +3435,22 @@ snapshots:
 
   ms@3.0.0-canary.1: {}
 
+  msgpackr-extract@3.0.7:
+    dependencies:
+      node-gyp-build-optional-packages: 5.2.2
+    optionalDependencies:
+      '@msgpackr-extract/msgpackr-extract-darwin-arm64': 3.0.7
+      '@msgpackr-extract/msgpackr-extract-darwin-x64': 3.0.7
+      '@msgpackr-extract/msgpackr-extract-linux-arm': 3.0.7
+      '@msgpackr-extract/msgpackr-extract-linux-arm64': 3.0.7
+      '@msgpackr-extract/msgpackr-extract-linux-x64': 3.0.7
+      '@msgpackr-extract/msgpackr-extract-win32-x64': 3.0.7
+    optional: true
+
+  msgpackr@2.1.4:
+    optionalDependencies:
+      msgpackr-extract: 3.0.7
+
   nan@2.28.0: {}
 
   natural-compare@1.4.0: {}
@@ -3223,6 +3464,11 @@ snapshots:
   node-fetch@2.7.0:
     dependencies:
       whatwg-url: 5.0.0
+
+  node-gyp-build-optional-packages@5.2.2:
+    dependencies:
+      detect-libc: 2.1.2
+    optional: true
 
   node-releases@2.0.53: {}
 
@@ -3238,6 +3484,8 @@ snapshots:
       prelude-ls: 1.2.1
       type-check: 0.4.0
       word-wrap: 1.2.5
+
+  ordered-binary@1.6.3: {}
 
   p-limit@3.1.0:
     dependencies:

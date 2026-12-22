@@ -7,9 +7,6 @@ export class TaskPoolCaller {
         this.#consumer = consumer;
         this.#onRejected = onRejected;
     }
-    isAsync() {
-        return true;
-    }
     consume(context, value) {
         try {
             this.#pool.addTask(context, () => this.#consumer.consume(context, value));
@@ -30,9 +27,6 @@ export class PriorityTaskPoolCaller {
         this.#defaultPriority = defaultPriority;
         this.#onRejected = onRejected;
     }
-    isAsync() {
-        return true;
-    }
     consume(context, value) {
         try {
             this.#pool.addTask(context, context.priority() ?? this.#defaultPriority, () => this.#consumer.consume(context, value));
@@ -48,9 +42,6 @@ export class ParallelCaller {
     constructor(tasks, consumer) {
         this.#tasks = tasks;
         this.#consumer = consumer;
-    }
-    isAsync() {
-        return true;
     }
     consume(context, value) {
         this.#tasks.admitDetachedWithContext(context, async (signal) => {

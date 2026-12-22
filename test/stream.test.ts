@@ -26,7 +26,7 @@ const streamConfig: StreamConfig = {
   yPos: 0
 };
 
-await test("FunctionCall async metadata does not detach direct delivery", async () => {
+await test("FunctionCall awaits direct delivery", async () => {
   const events: string[] = [];
   const consumer: Consumer<string> = {
     async consume(_context, value): Promise<void> {
@@ -35,10 +35,9 @@ await test("FunctionCall async metadata does not detach direct delivery", async 
       events.push("done");
     }
   };
-  const caller = new FunctionCaller(consumer, true);
+  const caller = new FunctionCaller(consumer);
   const completion = caller.consume(new MessageContext(), "message");
 
-  assert.equal(caller.isAsync(), true);
   assert.deepEqual(events, ["start:message"]);
   await completion;
   assert.deepEqual(events, ["start:message", "done"]);

@@ -38,7 +38,9 @@ export class JoinStream extends ConsumedStream {
         super(config, environment, environment.serdeByName(config.valueType));
         this.#function = function_;
         const storageConfig = new JoinStorageConfigView(this);
-        const customStorage = environment.createKeyValueJoinStorage(config.joinStorage, storageConfig, this);
+        const customStorage = environment.createKeyValueJoinStorage(config.joinStorage, storageConfig, this, {
+            serializer: (index) => (index === 0 ? left.serde() : right.serde())
+        });
         if (customStorage !== undefined) {
             this.#storage = customStorage;
         }
@@ -69,9 +71,11 @@ export class JoinStream extends ConsumedStream {
         return Promise.resolve(this.traceCompletion(context, "stream.join", (spanContext) => this.consumeValue(spanContext, value.key, 1, value.value)));
     }
     consumeValue(context, key, index, value) {
-        return this.#storage.joinValue(context, key, index, value, (values) => this.callFunction(context, key, values));
+        return this.#storage.joinValue(context, key, index, value, (values, error) => this.callFunction(context, key, values, error));
     }
-    callFunction(context, key, values) {
+    callFunction(context, key, values, error) {
+        if (error !== undefined)
+            return this.#function.join(context, this, key, [], [], this, error);
         const joinType = this.config().joinType;
         const left = (values[0] ?? []);
         const right = (values[1] ?? []);
@@ -79,7 +83,7 @@ export class JoinStream extends ConsumedStream {
             (joinType === JoinType.Left && left.length > 0) ||
             (joinType === JoinType.Right && right.length > 0) ||
             joinType === JoinType.Outer;
-        return canCall ? this.#function.join(context, this, key, left, right, this) : false;
+        return canCall ? this.#function.join(context, this, key, left, right, this, undefined) : false;
     }
 }
 export function makeJoinStream(config, left, right, function_) {

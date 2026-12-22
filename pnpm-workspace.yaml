@@ -2,10 +2,13 @@ packages:
   - .
 
 allowBuilds:
+  aerospike: true
+  "@harperfast/rocksdb-js": true
   pulsar-client: true
   "@confluentinc/kafka-javascript": true
   "@swc/core": false
   protobufjs: false
+  msgpackr-extract: true
 
 minimumReleaseAgeExclude:
   - "@nats-io/jetstream@3.5.0"

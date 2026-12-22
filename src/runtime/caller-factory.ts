@@ -45,7 +45,7 @@ export class RuntimeCallerFactory implements CallerFactory {
       DEFAULT_CALL_SEMANTICS;
 
     if ("functionCall" in semantics) {
-      return new FunctionCaller(consumer, semantics.functionCall.async);
+      return new FunctionCaller(consumer);
     }
     if ("taskPool" in semantics) {
       const pool = this.#options.taskPools.get(semantics.taskPool.poolName);
@@ -78,4 +78,4 @@ export class RuntimeCallerFactory implements CallerFactory {
   }
 }
 
-const DEFAULT_CALL_SEMANTICS = { functionCall: { async: false } } as const;
+const DEFAULT_CALL_SEMANTICS = { functionCall: {} } as const;

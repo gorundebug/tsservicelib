@@ -16,7 +16,7 @@ import { TestMetrics } from "@gorundebug/tsservicelib/runtime/testmetrics";
 import { makeTestEnvironment } from "./support/environment.js";
 
 class MutableConfig implements JoinStorageConfig {
-  public ttl = 0;
+  public ttl = 3_600_000;
   public renew = false;
 
   public ttlMs(): number {
@@ -316,7 +316,11 @@ await test("join storage registers and updates the exact canonical metrics", asy
   const labels = { service: "test-service", name: "test-join" };
   assert.deepEqual(
     metrics.registeredNames().filter((name) => name.startsWith("hashmap_join_storage_")),
-    ["hashmap_join_storage_count", "hashmap_join_storage_evictions_total"]
+    [
+      "hashmap_join_storage_count",
+      "hashmap_join_storage_errors_total",
+      "hashmap_join_storage_evictions_total"
+    ]
   );
   assert.equal(metrics.gaugeValue("hashmap_join_storage_count", labels), 0);
   await storage.joinValue(new MessageContext(), "pending", 0, 1, () => false);

@@ -1,9 +1,11 @@
+import { joinStorageType } from "./types.js";
 import { requirePostgreSQLKyselyDataConnectorConfig, requireS3AWSDataConnectorConfig, requireQueryEndpointConfig } from "./query.js";
 import { requirePulsarDataConnectorConfig, requirePulsarEndpointConfig, validatePulsarEndpoint } from "./pulsar.js";
 import { requireRedisStreamsDataConnectorConfig, requireRedisStreamsEndpointConfig, validateRedisStreamsEndpoint } from "./redis.js";
 import { requireRabbitMQDataConnectorConfig, requireRabbitMQEndpointConfig, validateRabbitMQEndpoint } from "./rabbitmq.js";
 import { requireNATSDataConnectorConfig, requireNATSEndpointConfig, validateNATSEndpoint } from "./nats.js";
 import { deepFreeze } from "./immutable.js";
+import { requireJoinStreamConfig, requireMultiJoinStreamConfig } from "./streams.js";
 function indexIdentities(category, values) {
     const byId = new Map();
     const byName = new Map();
@@ -92,7 +94,15 @@ export class RuntimeConfig {
         }
     }
     indexLinks(links) {
+        const orders = new Set();
         for (const link of links) {
+            if (link.order !== undefined) {
+                const orderKey = linkKey(link.from, link.order);
+                if (!Number.isSafeInteger(link.order) || link.order <= 0 || this.streamById(link.from)?.type !== "Split" || orders.has(orderKey)) {
+                    throw new Error("order must be a unique positive integer on an outgoing Split link");
+                }
+                orders.add(orderKey);
+            }
             const key = linkKey(link.from, link.to);
             if (this.#links.has(key)) {
                 throw new Error(`duplicate link from=${String(link.from)} to=${String(link.to)}`);
@@ -156,6 +166,16 @@ export class RuntimeConfig {
             }
         }
         for (const stream of this.#config.streams) {
+            const join = stream.type === "Join"
+                ? requireJoinStreamConfig(stream)
+                : stream.type === "MultiJoin"
+                    ? requireMultiJoinStreamConfig(stream)
+                    : undefined;
+            if (join !== undefined && (!Number.isSafeInteger(join.ttl) || join.ttl <= 0)) {
+                throw new Error(`join ${stream.name} requires a positive TTL`);
+            }
+            if (join !== undefined)
+                joinStorageType(join.joinStorage);
             if (!this.#services.byId.has(stream.idService)) {
                 throw new Error(`stream ${stream.name} references missing service id ${String(stream.idService)}`);
             }

@@ -26,6 +26,7 @@ const icons = {
 const transformationIcons = {
     Input: icons.input,
     Map: icons.map,
+    Convert: icons.map,
     Filter: icons.filter,
     Join: icons.join,
     MultiJoin: icons.join,

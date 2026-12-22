@@ -21,7 +21,7 @@ import type {
   DataConnectorType,
   HTTPMethodType,
   LinkConfig,
-  JoinStorageType,
+  JoinStorageGroup,
   JoinType,
   ModuleConfig,
   PoolConfig,
@@ -281,7 +281,7 @@ function callSemantics(value: unknown, path: string): CallSemanticsGroup | undef
   if (typeof value === "number") {
     switch (value) {
       case 2:
-        return { functionCall: { async: false } };
+        return { functionCall: {} };
       case 3:
         return { taskPool: { poolName: "" } };
       case 4:
@@ -294,10 +294,8 @@ function callSemantics(value: unknown, path: string): CallSemanticsGroup | undef
   }
   const source = record(value, path);
   if ("functionCall" in source) {
-    const config = record(source.functionCall, `${path}.functionCall`);
-    return {
-      functionCall: { async: optionalBoolean(config.async, `${path}.functionCall.async`) ?? false }
-    };
+    record(source.functionCall, `${path}.functionCall`);
+    return { functionCall: {} };
   }
   if ("taskPool" in source) {
     const config = record(source.taskPool, `${path}.taskPool`);
@@ -373,6 +371,7 @@ const transformations: Readonly<Record<number, TransformationType>> = {
   16: "Delay",
   17: "When",
   19: "Query",
+  20: "Convert",
   18: "SubStream"
 };
 
@@ -398,10 +397,32 @@ function joinType(value: unknown, path: string): JoinType {
   throw new Error(`${path} has an unknown join type`);
 }
 
-function joinStorage(value: unknown, path: string): JoinStorageType {
-  const result = integer(value, path);
-  if (result === 0 || result === 1 || result === 2 || result === 3) {
-    return result;
+function joinStorage(value: unknown, path: string): JoinStorageGroup {
+  const group = record(value, path);
+  const kinds = Object.keys(group);
+  if (kinds.length !== 1) throw new Error(`${path} requires exactly one join storage`);
+  const kind = kinds[0];
+  const settings = record(group[kind!], `${path}.${kind}`);
+  if (kind === "hashMap") {
+    if (Object.keys(settings).length !== 0) throw new Error(`${path}.hashMap has no settings`);
+    return { hashMap: {} };
+  }
+  if (kind === "rocksdb") {
+    const directory = stringValue(settings.path, `${path}.rocksdb.path`);
+    if (!directory.trim()) throw new Error(`${path}.rocksdb.path is required`);
+    return { rocksdb: { path: directory } };
+  }
+  if (kind === "aerospike") {
+    const hosts = stringValue(settings["hosts"], `${path}.aerospike.hosts`);
+    const namespace = stringValue(settings.namespace, `${path}.aerospike.namespace`);
+    const set = stringValue(settings["set"], `${path}.aerospike.set`);
+    const timeoutMs = integer(settings["timeoutMs"], `${path}.aerospike.timeoutMs`);
+    if (!hosts.trim() || !namespace.trim() || !set.trim() || timeoutMs <= 0) {
+      throw new Error(`${path}.aerospike requires hosts, namespace, set and a positive timeoutMs`);
+    }
+    return { aerospike: { hosts, namespace, set, timeoutMs,
+      username: optionalString(settings.username, `${path}.aerospike.username`) ?? "",
+      password: optionalString(settings.password, `${path}.aerospike.password`) ?? "" } };
   }
   throw new Error(`${path} has an unknown join storage type`);
 }
@@ -489,6 +510,7 @@ function parseStream(source: RecordValue, path: string): AnyStreamConfig {
         duration: integer(source.duration, `${path}.duration`)
       };
     case "SubStream":
+    case "Convert":
     case "FlatMapIterable":
     case "When":
       return { ...common, type, valueType: stringValue(source.valueType, `${path}.valueType`) };
@@ -1172,13 +1194,11 @@ function parseEndpoint(
   };
 }
 
-const linkKeys = new Set(["from", "to", "callSemantics", "poolName", "priority", "async"]);
+const linkKeys = new Set(["from", "to", "callSemantics", "poolName", "priority", "order"]);
 
 function parseLink(source: RecordValue, path: string): LinkConfig {
   const semantics = callSemantics(source.callSemantics, `${path}.callSemantics`);
   let effective = semantics;
-  if (semantics !== undefined && "functionCall" in semantics && source.async !== undefined)
-    effective = { functionCall: { async: booleanValue(source.async, `${path}.async`) } };
   if (semantics !== undefined && "taskPool" in semantics && source.poolName !== undefined)
     effective = { taskPool: { poolName: stringValue(source.poolName, `${path}.poolName`) } };
   if (semantics !== undefined && "priorityTaskPool" in semantics)
@@ -1191,6 +1211,7 @@ function parseLink(source: RecordValue, path: string): LinkConfig {
   return {
     from: integer(source.from, `${path}.from`),
     to: integer(source.to, `${path}.to`),
+    order: optionalInteger(source["order"], `${path}.order`),
     callSemantics: effective,
     properties: properties(source, linkKeys)
   };

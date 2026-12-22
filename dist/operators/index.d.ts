@@ -11,6 +11,7 @@ export * from "./link.js";
 export * from "./functions.js";
 export * from "./key-by.js";
 export * from "./map.js";
+export * from "./convert.js";
 export * from "./merge.js";
 export * from "./multi-join.js";
 export * from "./process.js";

@@ -1,4 +1,6 @@
-import type { CanonicalConfig, JoinStorageType, ServiceConfig } from "../config/index.js";
+import type { CanonicalConfig, ServiceConfig } from "../config/index.js";
+import { JoinStorageType, joinStorageType, type JoinStorageGroup } from "../config/types.js";
+import { makeExternalJoinStorage } from "../store/join-payload.js";
 import type { RuntimeConfig, RuntimeConfigStore } from "../config/index.js";
 import type { Context, MessageContext } from "../context.js";
 import { callerMetadata } from "../caller-metadata.js";
@@ -13,7 +15,12 @@ import {
   type TaskPool,
   type TaskPoolLike
 } from "../pool/index.js";
-import type { JoinStorage, JoinStorageConfig, Storage } from "../store/index.js";
+import type {
+  JoinStorage,
+  JoinStorageConfig,
+  JoinStorageOptions,
+  Storage
+} from "../store/index.js";
 import { ServiceHTTPServer, type HTTPHandler } from "../service-http-server.js";
 import {
   makeDefaultSerdeRegistry,
@@ -113,9 +120,10 @@ export interface RuntimeEnvironment extends ServiceEnvironment {
   registerStream(stream: RuntimeStream): void;
   registerStorage(storage: Storage): void;
   createKeyValueJoinStorage<K>(
-    storageType: JoinStorageType,
+    group: JoinStorageGroup,
     config: JoinStorageConfig,
-    stream: RuntimeStream
+    stream: RuntimeStream,
+    options: JoinStorageOptions<K>
   ): JoinStorage<K> | undefined;
   storages(): readonly Storage[];
   addDataSource(dataSource: DataSource): void;
@@ -244,12 +252,17 @@ export class ServiceRuntimeEnvironment<
   public registerConfigListener(listener: ConfigListener): void {
     const service = this.serviceConfig();
     this.registerNodeConfigListener(listener, {
-      kind: "service", id: service.id, name: service.name,
+      kind: "service",
+      id: service.id,
+      name: service.name,
       initialGeneration: this.#config.current().generation()
     });
   }
 
-  public registerNodeConfigListener(listener: ConfigListener, identity: ConfigListenerIdentity): void {
+  public registerNodeConfigListener(
+    listener: ConfigListener,
+    identity: ConfigListenerIdentity
+  ): void {
     if (this.#configListenersClosed)
       throw new Error("config listener registered after service stop");
     if (typeof listener.verifyConfig !== "function" || typeof listener.applyConfig !== "function")
@@ -504,11 +517,16 @@ export class ServiceRuntimeEnvironment<
   }
 
   public createKeyValueJoinStorage<K>(
-    storageType: JoinStorageType,
+    group: JoinStorageGroup,
     config: JoinStorageConfig,
-    stream: RuntimeStream
+    stream: RuntimeStream,
+    options: JoinStorageOptions<K>
   ): JoinStorage<K> | undefined {
-    return this.#joinStorageFactory?.<K>(storageType, config, stream);
+    const storageType = joinStorageType(group);
+    const custom = this.#joinStorageFactory?.<K>(storageType, config, stream);
+    if (custom !== undefined) return custom;
+    if (storageType === JoinStorageType.HashMap) return undefined;
+    return makeExternalJoinStorage(group, this, config, options);
   }
 
   public addDataSource(dataSource: DataSource): void {
@@ -695,9 +713,6 @@ class InstrumentedCaller<T> implements Caller<T> {
     private readonly traceAttributes: readonly Attribute[]
   ) {}
 
-  public isAsync(): boolean {
-    return this.caller.isAsync();
-  }
 
   public consume(context: MessageContext, value: T): void | Promise<void> {
     this.recordCall(context);

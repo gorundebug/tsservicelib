@@ -45,9 +45,7 @@ export interface SubStream<T, R> {
   consume(context: MessageContext, value: T, collector: SubStreamCollector<R>): Promise<void>;
 }
 
-export interface Caller<T> extends Consumer<T> {
-  isAsync(): boolean;
-}
+export type Caller<T> = Consumer<T>;
 
 export interface TypedStreamConsumer<T> extends RuntimeStream, Consumer<T> {}
 
@@ -71,21 +69,15 @@ export interface CallerFactory {
 }
 
 /**
- * Direct delivery preserves FunctionCall semantics. The async bit is graph
- * metadata and never turns this call into detached work.
+ * Direct delivery preserves FunctionCall semantics.
  */
 export class FunctionCaller<T> implements Caller<T> {
   readonly #consumer: Consumer<T>;
-  readonly #async: boolean;
 
-  public constructor(consumer: Consumer<T>, async = false) {
+  public constructor(consumer: Consumer<T>) {
     this.#consumer = consumer;
-    this.#async = async;
   }
 
-  public isAsync(): boolean {
-    return this.#async;
-  }
 
   public consume(context: MessageContext, value: T): Completion {
     return this.#consumer.consume(context, value);

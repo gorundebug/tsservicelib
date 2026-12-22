@@ -1,11 +1,12 @@
-import type { CanonicalConfig, JoinStorageType, ServiceConfig } from "../config/index.js";
+import type { CanonicalConfig, ServiceConfig } from "../config/index.js";
+import { JoinStorageType, type JoinStorageGroup } from "../config/types.js";
 import type { RuntimeConfig, RuntimeConfigStore } from "../config/index.js";
 import type { Context, MessageContext } from "../context.js";
 import type { DataSink } from "../data-sink.js";
 import type { DataSource } from "../data-source.js";
 import type { ManagedDataConnector } from "../data-connector.js";
 import { DelayPool, type PriorityTaskPool, type PriorityTaskPoolLike, type TaskPool, type TaskPoolLike } from "../pool/index.js";
-import type { JoinStorage, JoinStorageConfig, Storage } from "../store/index.js";
+import type { JoinStorage, JoinStorageConfig, JoinStorageOptions, Storage } from "../store/index.js";
 import { ServiceHTTPServer, type HTTPHandler } from "../service-http-server.js";
 import { type SerdeRegistry, type SerdeType, type StreamSerde } from "../serde/index.js";
 import { type Caller, type CallerFactory, type RuntimeStream, type TypedStreamConsumer } from "../stream.js";
@@ -69,7 +70,7 @@ export interface RuntimeEnvironment extends ServiceEnvironment {
     serviceConfig(): ServiceConfig;
     registerStream(stream: RuntimeStream): void;
     registerStorage(storage: Storage): void;
-    createKeyValueJoinStorage<K>(storageType: JoinStorageType, config: JoinStorageConfig, stream: RuntimeStream): JoinStorage<K> | undefined;
+    createKeyValueJoinStorage<K>(group: JoinStorageGroup, config: JoinStorageConfig, stream: RuntimeStream, options: JoinStorageOptions<K>): JoinStorage<K> | undefined;
     storages(): readonly Storage[];
     addDataSource(dataSource: DataSource): void;
     dataSourceById(id: number): DataSource | undefined;
@@ -131,7 +132,7 @@ export declare class ServiceRuntimeEnvironment<T extends CanonicalConfig = Canon
     buildRuntimeStreams(): Promise<void>;
     validateRuntimeTopology(): void;
     registerStorage(storage: Storage): void;
-    createKeyValueJoinStorage<K>(storageType: JoinStorageType, config: JoinStorageConfig, stream: RuntimeStream): JoinStorage<K> | undefined;
+    createKeyValueJoinStorage<K>(group: JoinStorageGroup, config: JoinStorageConfig, stream: RuntimeStream, options: JoinStorageOptions<K>): JoinStorage<K> | undefined;
     addDataSource(dataSource: DataSource): void;
     dataSourceById(id: number): DataSource | undefined;
     dataSources(): readonly DataSource[];

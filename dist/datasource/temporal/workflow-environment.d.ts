@@ -1,4 +1,4 @@
-import type { CanonicalConfig, JoinStorageType, ServiceConfig } from "../../runtime/config/types.js";
+import type { CanonicalConfig, JoinStorageGroup, ServiceConfig } from "../../runtime/config/types.js";
 import { RuntimeConfig } from "../../runtime/config/runtime-config.js";
 import type { MessageContext } from "../../runtime/context.js";
 import { Context } from "../../runtime/context.js";
@@ -39,7 +39,7 @@ export declare class TemporalWorkflowEnvironment implements RuntimeEnvironment {
     serviceConfig(): ServiceConfig;
     registerStream(stream: RuntimeStream): void;
     registerStorage(storage: Storage): void;
-    createKeyValueJoinStorage<K>(storageType: JoinStorageType, config: JoinStorageConfig, stream: RuntimeStream): JoinStorage<K>;
+    createKeyValueJoinStorage<K>(group: JoinStorageGroup, config: JoinStorageConfig, stream: RuntimeStream): JoinStorage<K>;
     storages(): readonly Storage[];
     addDataSource(dataSource: DataSource): void;
     dataSourceById(id: number): DataSource | undefined;
