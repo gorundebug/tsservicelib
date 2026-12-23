@@ -268,7 +268,7 @@ const streamKeys = new Set([
     "joinStorage",
     "ttl",
     "renewTTL",
-    "pattern",
+    "visualStyle",
     "duration"
 ]);
 function functionFields(source, path) {
@@ -281,8 +281,20 @@ function functionFields(source, path) {
         functionModule: optionalString(source.functionModule, `${path}.functionModule`)
     };
 }
+const visualStyles = ["read", "report", "invoke", "authorize", "verify", "select", "prepare", "record", "reserve", "release", "admit", "reconcile", "publish", "await", "retry", "analyze", "route", "purge", "account", "authenticate"];
+function visualStyle(value, path) {
+    if (value === undefined)
+        return undefined;
+    if (typeof value !== "string" || !visualStyles.includes(value)) {
+        throw new TypeError(`${path} has an unknown visualStyle`);
+    }
+    return value;
+}
 function parseStream(source, path) {
     const type = transformation(source.type, `${path}.type`);
+    if (source.visualStyle !== undefined && type !== "Process") {
+        throw new TypeError(`${path}.visualStyle is only supported by Process`);
+    }
     const common = {
         ...identity(source, path),
         type,
@@ -361,7 +373,7 @@ function parseStream(source, path) {
                 ...common,
                 ...functions,
                 type,
-                pattern: optionalString(source.pattern, `${path}.pattern`)
+                visualStyle: visualStyle(source.visualStyle, `${path}.visualStyle`)
             };
         case "Query":
         case "Sink":

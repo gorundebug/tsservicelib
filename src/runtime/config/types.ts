@@ -235,9 +235,11 @@ export interface KeyByStreamConfig extends StreamConfig, FunctionConfig {
   readonly valueType: string;
 }
 
+export type VisualStyle = "read" | "report" | "invoke" | "authorize" | "verify" | "select" | "prepare" | "record" | "reserve" | "release" | "admit" | "reconcile" | "publish" | "await" | "retry" | "analyze" | "route" | "purge" | "account" | "authenticate";
+
 export interface ProcessStreamConfig extends StreamConfig, FunctionConfig {
   readonly type: "Process";
-  readonly pattern?: string | undefined;
+  readonly visualStyle?: VisualStyle | undefined;
 }
 
 export interface SinkStreamConfig extends StreamConfig {
@@ -664,7 +666,7 @@ export interface MultiJoinStreamConfigDocument
 export interface ProcessStreamConfigDocument
   extends StreamConfigDocumentBase, FunctionConfigDocument {
   readonly type: 6 | "Process";
-  readonly pattern?: string | undefined;
+  readonly visualStyle?: VisualStyle | undefined;
 }
 
 export interface FlatMapStreamConfigDocument

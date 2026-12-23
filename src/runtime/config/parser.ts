@@ -28,7 +28,8 @@ import type {
   Properties,
   ServiceConfig,
   TransformationType,
-  TypeConfig
+  TypeConfig,
+  VisualStyle
 } from "./types.js";
 
 interface RecordValue extends Record<string, unknown> {
@@ -80,7 +81,7 @@ interface RecordValue extends Record<string, unknown> {
   readonly joinStorage?: unknown;
   readonly ttl?: unknown;
   readonly renewTTL?: unknown;
-  readonly pattern?: unknown;
+  readonly visualStyle?: unknown;
   readonly duration?: unknown;
   readonly implementation?: unknown;
   readonly module?: unknown;
@@ -450,7 +451,7 @@ const streamKeys = new Set([
   "joinStorage",
   "ttl",
   "renewTTL",
-  "pattern",
+  "visualStyle",
   "duration"
 ]);
 
@@ -468,8 +469,21 @@ function functionFields(source: RecordValue, path: string) {
   };
 }
 
+const visualStyles: readonly VisualStyle[] = ["read", "report", "invoke", "authorize", "verify", "select", "prepare", "record", "reserve", "release", "admit", "reconcile", "publish", "await", "retry", "analyze", "route", "purge", "account", "authenticate"];
+
+function visualStyle(value: unknown, path: string): VisualStyle | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string" || !visualStyles.includes(value as VisualStyle)) {
+    throw new TypeError(`${path} has an unknown visualStyle`);
+  }
+  return value as VisualStyle;
+}
+
 function parseStream(source: RecordValue, path: string): AnyStreamConfig {
   const type = transformation(source.type, `${path}.type`);
+  if (source.visualStyle !== undefined && type !== "Process") {
+    throw new TypeError(`${path}.visualStyle is only supported by Process`);
+  }
   const common = {
     ...identity(source, path),
     type,
@@ -548,7 +562,7 @@ function parseStream(source: RecordValue, path: string): AnyStreamConfig {
         ...common,
         ...functions,
         type,
-        pattern: optionalString(source.pattern, `${path}.pattern`)
+        visualStyle: visualStyle(source.visualStyle, `${path}.visualStyle`)
       };
     case "Query":
     case "Sink":

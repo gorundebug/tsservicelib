@@ -55,7 +55,7 @@ class TerminalSink<T> extends ServiceStream implements TypedStreamConsumer<T> {
 
 await test("status graph uses live caller and virtual error-link counters", async () => {
   const sourceConfig = config(1, "Input", "Input");
-  const processConfig = { ...config(2, "Process", "Process", 1) } as const;
+  const processConfig = { ...config(2, "Process", "Process", 1), visualStyle: "verify" } as const;
   const resultConfig = config(3, "Result", "Sink", 2);
   const errorConfig = config(4, "Errors", "Sink", 2);
   const environment = makeTestEnvironment(
@@ -104,7 +104,9 @@ await test("status graph uses live caller and virtual error-link counters", asyn
   );
   assert.match(graph.nodes[0]?.image.unselected ?? "", /^data:image\/svg\+xml/);
 
+  assert.ok(decodeURIComponent(graph.nodes[1]?.image.unselected ?? "").includes("M23,12L20.56,9.22L20.9,5.54L17.29,4.72L15.4,1.54L12,3L8.6,1.54L6.71,4.72L3.1,5.53L3.44,9.21L1,12L3.44,14.78L3.1,18.47L6.71,19.29L8.6,22.47L12,21L15.4,22.46L17.29,19.28L20.9,18.46L20.56,14.78L23,12M10,17L6,13L7.41,11.59L10,14.17L16.59,7.58L18,9L10,17Z"));
   const runtimeConfig = runtimeToCanonicalConfig(environment);
+  assert.equal((runtimeConfig.streams.find(({ id }) => id === 2) as typeof processConfig).visualStyle, "verify");
   assert.deepEqual(
     runtimeConfig.streams.map(({ id }) => id),
     [1, 2, 3, 4, -2]
