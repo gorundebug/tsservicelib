@@ -6,7 +6,6 @@ import {
   DataSourceEndpoint,
   DataSourceEndpointConsumer,
   MessageContext,
-  MessageContextKey,
   FunctionCollector,
   makeStreamContext,
   newStreamId,
@@ -23,6 +22,7 @@ import {
   type StreamContext,
   type TypedInputStream
 } from "../../runtime/index.js";
+import { PendingRequests } from "../pending-requests.js";
 import {
   cancellation,
   messageBytes,
@@ -75,10 +75,7 @@ export interface EndpointHandler<H, T, R, E> {
   ): Completion;
 }
 
-const requestIdentity = new MessageContextKey<string | undefined>(undefined);
-
 class Request<H, T, R, E> implements ResultContext<H, T, R, E> {
-  public readonly identity = newStreamId();
   public completed = false;
   public retired = false;
   public readonly callbacks = new Map<string, ResultCallback<H, T, R, E>>();
@@ -283,7 +280,7 @@ export class NATSDataSource extends InputDataSource {
 }
 
 class EndpointConsumer<H, T, R, E> extends DataSourceEndpointConsumer<T, R, E> {
-  #pending = new Map<string, Request<H, T, R, E>>();
+  readonly #pending = new PendingRequests<Request<H, T, R, E>>();
   readonly #sc: StreamContext<T, R, E>;
   public constructor(
     private readonly ep: SourceEndpoint,
@@ -344,11 +341,10 @@ class EndpointConsumer<H, T, R, E> extends DataSourceEndpointConsumer<T, R, E> {
     const id = context.streamId() ?? newStreamId();
     context = context.withStreamId(id);
     const request = new Request<H, T, R, E>(state);
-    context = context.withLocalValue(requestIdentity, request.identity);
     const hasResult = this.stream().resultStream() !== undefined;
     const started = this.ep.onRequestStart(context);
     if (hasResult) {
-      this.#pending.set(id, request);
+      context = this.#pending.bind(context, id, request);
       this.ep.onPendingAdd(context, id);
     }
     let failure: Error | undefined;
@@ -370,9 +366,11 @@ class EndpointConsumer<H, T, R, E> extends DataSourceEndpointConsumer<T, R, E> {
       // Callbacks already running own state until they return; Stop still has a deadline.
       await Promise.allSettled([...request.active]);
       if (waitCancelled && request.completed) failure = undefined;
-      this.#pending.delete(id);
       request.callbacks.clear();
-      if (hasResult) this.ep.onPendingRemove(context, id);
+      if (hasResult) {
+        this.#pending.remove(id, request);
+        this.ep.onPendingRemove(context, id);
+      }
       try {
         await this.handler.endRequest(context, this.#sc, failure, state);
       } catch (error) {
@@ -389,13 +387,8 @@ class EndpointConsumer<H, T, R, E> extends DataSourceEndpointConsumer<T, R, E> {
       this.ep.onMissingStreamId(context);
       return;
     }
-    const request = this.#pending.get(id);
-    if (
-      !request ||
-      request.retired ||
-      request.completed ||
-      context.localValue(requestIdentity) !== request.identity
-    ) {
+    const request = this.#pending.find(context, this.ep);
+    if (!request || request.retired || request.completed) {
       this.ep.onLateResult(context, id);
       return;
     }

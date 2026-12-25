@@ -51,7 +51,6 @@ export class StreamContext<T, R, E> {
   }
 }
 export interface EndpointHandler<H, T, R, E> {
-  getStreamId(context: MessageContext, value: Readonly<T>): string;
   beginRequest(
     context: MessageContext,
     stream: StreamContext<T, R, E>
@@ -314,12 +313,11 @@ function makeConsumer<H, T, R, E>(
   const consumer: Consumer<T> = {
     consume: (context, value) =>
       ep.runHandler(context, async (owner) => {
-        const request = owner.withStreamId(handler.getStreamId(owner, value));
         let begun;
         try {
-          begun = await handler.beginRequest(request, sc);
+          begun = await handler.beginRequest(owner, sc);
         } catch (error) {
-          ep.onBeginRequestFailed(request, errorFromUnknown(error));
+          ep.onBeginRequestFailed(owner, errorFromUnknown(error));
           return;
         }
         const handlerContext = begun.context

@@ -21,7 +21,6 @@ import {
   Context,
   ContextDeadlineExceededError,
   MessageContext,
-  RotatingMap,
   RuntimeConfig,
   ServiceStream,
   errorSerdeType,
@@ -294,18 +293,112 @@ await test("Kafka source correlates a pipeline result before marking the offset"
       offset: 7n,
       key: undefined,
       value: Buffer.from("order-1"),
-      headers: new Map([["x-stream-id", Buffer.from("transport-invented-id")]])
+      headers: new Map([["X-Stream-ID", Buffer.from("request-1")]])
     },
     control
   );
   assert.deepEqual(handler.events, ["begin", "consume:order-1", "end"]);
-  assert.equal(handler.beginStreamId, undefined);
-  assert.notEqual(handler.consumeStreamId, "transport-invented-id");
-  assert.ok(handler.consumeStreamId);
+  assert.equal(handler.beginStreamId, "request-1");
+  assert.equal(handler.consumeStreamId, "request-1");
   assert.deepEqual(control.marked, ["7:processed"]);
   assert.deepEqual(factory.adminInstance.topics, ["order-processed"]);
   await dataSource.stop(Context.background());
   assert.equal(factory.consumerInstance.connected, false);
+});
+
+await test("Kafka source generates a separate stream ID for each message with an empty header", async () => {
+  const environment = makeTestEnvironment([inputConfig, resultConfig], {
+    dataConnectors: [connector],
+    endpoints: [endpoint]
+  });
+  environment.serdeRegistry().registerStreamErrorType(inputConfig.id, errorSerdeType);
+  const input = makeInputStream<string, string, Error>(inputConfig, environment);
+  const result = new ConsumedStream(resultConfig, environment, environment.serde(stringSerdeType));
+  input.setSource(result);
+  input.setConsumer(new FeedbackStream(result));
+  const factory = new Factory();
+  const handler = new Handler();
+  makeKafkaEndpointConsumer(input, handler, factory);
+  const dataSource = environment.dataSourceById(10);
+  assert.ok(dataSource);
+  await dataSource.start(Context.background());
+  try {
+    const ids: (string | undefined)[] = [];
+    for (const offset of [7n, 8n]) {
+      await factory.consumerInstance.feed(
+        {
+          topic: "order-processed",
+          partition: 0,
+          offset,
+          key: undefined,
+          value: Buffer.from("order-1"),
+          headers: new Map([["x-stream-id", Buffer.alloc(0)]])
+        },
+        new Control()
+      );
+      ids.push(handler.consumeStreamId);
+    }
+    assert.ok(ids[0]);
+    assert.ok(ids[1]);
+    assert.notEqual(ids[0], ids[1]);
+  } finally {
+    await dataSource.stop(Context.background());
+  }
+});
+
+await test("Kafka messages with one stream ID wait at once and receive their own results", async () => {
+  const contexts: MessageContext[] = [];
+  const received: string[] = [];
+  class WaitingHandler extends Handler {
+    public override concurrency(): number {
+      return 2;
+    }
+    public override consumeMessage(
+      context: MessageContext,
+      _stream: StreamContext<string, string, Error>,
+      _state: undefined,
+      message: ConsumerMessage,
+      result: ResultContext<undefined, string, string, Error>
+    ): Promise<void> {
+      result.setResultCallback("result", (_context, _streamContext, _resultState, value) => {
+        received.push(`${String(message.offset)}:${value}`);
+        result.done();
+        return Promise.resolve(true);
+      });
+      contexts.push(context);
+      return Promise.resolve();
+    }
+    public override getMessageId(): string {
+      return "result";
+    }
+  }
+  const { dataSource, factory, record, result } = makeContextHarness(new WaitingHandler());
+  await dataSource.start(new Context());
+  try {
+    const headers = new Map([["x-stream-id", Buffer.from("shared")]]);
+    const feed = (offset: bigint) =>
+      factory.consumerInstance.feed({ ...record, offset, headers }, new Control());
+    const first = feed(1n);
+    const second = feed(2n);
+    while (contexts.length < 2) await new Promise((resolve) => setImmediate(resolve));
+
+    // A reply from another transport knows only the stream ID, shared by both.
+    const reply = new MessageContext().withStreamId("shared");
+    await result.emit(reply, "reply");
+    assert.deepEqual(received, []);
+
+    const [firstContext, secondContext] = contexts;
+    assert.ok(firstContext && secondContext);
+    await result.emit(secondContext, "second");
+    await second;
+    // Only the first message waits now, so the reply is no longer ambiguous.
+    await result.emit(reply, "first");
+    await first;
+    await result.emit(secondContext, "late");
+    assert.deepEqual(received, ["2:second", "1:first"]);
+  } finally {
+    await dataSource.stop(new Context());
+  }
 });
 
 for (const tracingEnabled of [false, true]) {
@@ -454,21 +547,16 @@ function makeContextHarness(handler = new Handler()) {
     value: Buffer.from("owned-record"),
     headers: new Map()
   };
-  return { dataSource, factory, handler, record };
+  return { dataSource, factory, handler, record, result };
 }
 
-await test("Kafka message and pending-store contexts inherit the source owner", async (t) => {
+await test("Kafka message context inherits the source owner", async (t) => {
   const { dataSource, factory, handler, record } = makeContextHarness();
-  const rotations = t.mock.method(RotatingMap.prototype, "start");
   const begin = t.mock.method(handler, "beginRequest");
   const cancellation = new AbortController();
   const owner = new MessageContext(cancellation.signal).bounded(60_000).withSampling(true);
   await dataSource.start(owner);
   try {
-    const rotationOwner = rotations.mock.calls[0]?.arguments[0];
-    assert.ok(rotationOwner);
-    assert.equal(rotationOwner.deadline(), owner.deadline());
-    assert.equal(rotationOwner.cancelled(), false);
     const control = new Control();
     await factory.consumerInstance.feed(record, control);
     const received = begin.mock.calls[0]?.arguments[0];
@@ -479,7 +567,6 @@ await test("Kafka message and pending-store contexts inherit the source owner", 
     const failure = new Error("source owner cancelled");
     cancellation.abort(failure);
     assert.equal(received.cancelled(), true);
-    assert.equal(rotationOwner.cancelled(), true);
     assert.equal(received.signal().reason, failure);
     const next = new Control();
     await assert.rejects(

@@ -329,3 +329,50 @@ await test("join storage registers and updates the exact canonical metrics", asy
   assert.equal(metrics.gaugeValue("hashmap_join_storage_count", labels), 0);
   assert.equal(metrics.counterValue("hashmap_join_storage_evictions_total", labels), 0);
 });
+
+await test("join storage renewal keeps the first context as the owner of expiry", async () => {
+  const config = new MutableConfig();
+  config.renew = true;
+  const storage = makeStorage(config);
+  const first = new AbortController();
+  const expired: string[] = [];
+  const callback = (name: string) => {
+    let calls = 0;
+    return () => {
+      calls += 1;
+      if (calls > 1) expired.push(name);
+      return false;
+    };
+  };
+  const owner = new MessageContext().bounded(60_000).withExternalCancellation(first.signal);
+
+  await storage.joinValue(owner, "key", 0, 1, callback("first"));
+  await storage.joinValue(new MessageContext().bounded(60_000), "key", 1, 2, callback("second"));
+  first.abort();
+  await delay(30);
+
+  assert.deepEqual(expired, ["first"]);
+  assert.equal(storage.size(), 0);
+});
+
+await test("join storage renewal does not end a group with the deadline of a later value", async () => {
+  const config = new MutableConfig();
+  config.renew = true;
+  const storage = makeStorage(config);
+  const first = new AbortController();
+  let calls = 0;
+  const callback = (): boolean => {
+    calls += 1;
+    return false;
+  };
+  const owner = new MessageContext().bounded(60_000).withExternalCancellation(first.signal);
+
+  await storage.joinValue(owner, "key", 0, 1, callback);
+  await storage.joinValue(new MessageContext().bounded(20), "key", 1, 2, callback);
+  await delay(60);
+  assert.equal(calls, 2);
+
+  first.abort();
+  await delay(10);
+  assert.equal(calls, 3);
+});

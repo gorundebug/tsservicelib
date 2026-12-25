@@ -21,9 +21,8 @@ import {
   type TypedSinkStream
 } from "../../runtime/index.js";
 
-/** Canonical custom-sink lifecycle: getStreamId -> beginRequest -> consumeMessage -> endRequest. */
+/** Canonical custom-sink lifecycle: beginRequest -> consumeMessage -> endRequest. */
 export interface EndpointHandler<HandlerState, T, R> {
-  getStreamId(context: MessageContext, value: Readonly<T>): string;
   beginRequest(
     context: MessageContext,
     stream: Stream
@@ -180,10 +179,8 @@ class CustomEndpointConsumer<HandlerState, T, R>
     endpoint: SinkEndpoint,
     span: Span | undefined
   ): Promise<void> {
-    const originalContext = context;
-    const streamId = this.#handler.getStreamId(context, value);
-    context = context.withStreamId(streamId);
-    span?.setAttributes([stringAttribute("stream_id", streamId)]);
+    const streamId = context.streamId();
+    if (streamId !== undefined) span?.setAttributes([stringAttribute("stream_id", streamId)]);
 
     let handlerContext: MessageContext;
     let handlerState: HandlerState;
@@ -224,7 +221,7 @@ class CustomEndpointConsumer<HandlerState, T, R>
         endpoint.onRequestEnd(handlerContext, requestStarted, failure);
       }
     }
-    await this.#sinkCallback?.done(originalContext, value, failure);
+    await this.#sinkCallback?.done(context, value, failure);
   }
 }
 

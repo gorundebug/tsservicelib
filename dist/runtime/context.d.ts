@@ -54,6 +54,7 @@ export declare class MessageContext extends Context {
     metadata(): ReadonlyMap<string, string>;
     withMetadata(metadata: ReadonlyMap<string, string>): MessageContext;
     streamId(): string | undefined;
+    /** An empty ID clears the current one, so the next Input generates its own. */
     withStreamId(streamId: string): MessageContext;
     priority(): number | undefined;
     withPriority(priority: number): MessageContext;

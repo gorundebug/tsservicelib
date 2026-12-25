@@ -20,6 +20,11 @@ export interface EndpointHandler<HandlerState, ReqT, ResR, T, R, E> {
     consumeMessage(context: MessageContext, stream: StreamContext<T, R, E>, state: HandlerState, request: Readonly<ReqT>, result: ResultContext<HandlerState, T, ResR, R, E>, sender: Sender<ResR>): Completion;
     getMessageId(context: MessageContext, stream: StreamContext<T, R, E>, state: HandlerState, value: Readonly<R>): string;
     eof(context: MessageContext, stream: StreamContext<T, R, E>, state: HandlerState): Completion;
+    /**
+     * Decides the final result of the call. Returning normally completes it
+     * successfully even when `error` is set; throw to report a failure, usually
+     * `if (error !== undefined) throw error`.
+     */
     endRequest(context: MessageContext, stream: StreamContext<T, R, E>, error: Error | undefined, state: HandlerState): Completion;
 }
 export declare class GrpcJsDataSource extends InputDataSource {

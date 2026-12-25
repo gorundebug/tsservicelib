@@ -240,13 +240,12 @@ function makeConsumer(stream, handler, collect) {
     const sc = new StreamContext(stream, collect, (context, value) => stream.errorStream().consume(context, value));
     const consumer = {
         consume: (context, value) => ep.runHandler(context, async (owner) => {
-            const request = owner.withStreamId(handler.getStreamId(owner, value));
             let begun;
             try {
-                begun = await handler.beginRequest(request, sc);
+                begun = await handler.beginRequest(owner, sc);
             }
             catch (error) {
-                ep.onBeginRequestFailed(request, errorFromUnknown(error));
+                ep.onBeginRequestFailed(owner, errorFromUnknown(error));
                 return;
             }
             const handlerContext = begun.context

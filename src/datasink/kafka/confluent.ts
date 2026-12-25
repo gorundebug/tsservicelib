@@ -202,7 +202,6 @@ export class SinkMessage<R> {
 }
 
 export interface EndpointHandler<HandlerState, T, R> {
-  getStreamId(context: MessageContext, value: Readonly<T>): string;
   beginRequest(
     context: MessageContext,
     stream: Stream
@@ -553,13 +552,12 @@ class KafkaEndpointConsumer<HandlerState, T, R> implements Consumer<T> {
     endpoint: KafkaSinkEndpoint,
     span: Span | undefined
   ): Promise<void> {
-    const streamId = this.#handler.getStreamId(context, value);
-    const streamContext = context.withStreamId(streamId);
-    span?.setAttributes([stringAttribute("stream_id", streamId)]);
+    const streamId = context.streamId();
+    if (streamId !== undefined) span?.setAttributes([stringAttribute("stream_id", streamId)]);
     let state: HandlerState;
     let handlerContext: MessageContext;
     try {
-      const started = await this.#handler.beginRequest(streamContext, this.#stream);
+      const started = await this.#handler.beginRequest(context, this.#stream);
       state = started.state;
       handlerContext = started.context;
     } catch (error: unknown) {

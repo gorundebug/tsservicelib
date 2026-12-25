@@ -1,7 +1,6 @@
 import { OutputDataSink, type Context, type Collector, type Completion, type Consumer, type MessageContext, type RuntimeEnvironment, type Stream, type TypedSinkStream } from "../../runtime/index.js";
-/** Canonical custom-sink lifecycle: getStreamId -> beginRequest -> consumeMessage -> endRequest. */
+/** Canonical custom-sink lifecycle: beginRequest -> consumeMessage -> endRequest. */
 export interface EndpointHandler<HandlerState, T, R> {
-    getStreamId(context: MessageContext, value: Readonly<T>): string;
     beginRequest(context: MessageContext, stream: Stream): {
         readonly context: MessageContext;
         readonly state: HandlerState;

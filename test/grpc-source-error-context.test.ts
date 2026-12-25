@@ -158,8 +158,10 @@ for (const [mode, grpcMethodType, make] of modes) {
           if (logs.length === (transportThrows ? 2 : 1)) observed.resolve(undefined);
         });
         if (transportThrows && (mode === "server_streaming" || mode === "bidi_streaming")) {
-          t.mock.method(call, "destroy", () => {
-            throw transportFailure;
+          const emit = call.emit.bind(call);
+          t.mock.method(call, "emit", (event: string, ...values: unknown[]) => {
+            if (event === "error") throw transportFailure;
+            return emit(event, ...values);
           });
         }
         const handle = (

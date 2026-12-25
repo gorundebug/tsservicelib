@@ -2,6 +2,15 @@ import { Server, ServerCredentials, status } from "@grpc/grpc-js";
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import { makeEndpointTraceAttributes } from "../../runtime/endpoint-tracing.js";
 import { applyDataSourceEndpointTracing, DataSourceEndpoint, DataSourceEndpointConsumer, FunctionCollector, InputDataSource, MessageContext, STREAM_ID_HEADER, TRACE_SAMPLING_HEADER, errorFromUnknown, err, boolAttribute, int64Attribute, makeStreamContext, newStreamId, requireGrpcDataConnectorConfig, requireGrpcEndpointConfig, settleWithinDeadline, spanError, str, stringAttribute } from "../../runtime/index.js";
+/**
+ * Ends a streaming call with an error status. grpc-js sends the status when it
+ * receives an "error" event; destroying the call would discard the status and
+ * leave the client waiting for its own deadline.
+ */
+function failStreamingCall(call, error) {
+    if (!call.destroyed)
+        call.emit("error", error);
+}
 // A service owns one listening address; connectors own disjoint RPC methods.
 const grpcServers = new WeakMap();
 const CONTEXT_METADATA_KEYS = [
@@ -111,7 +120,7 @@ export class GrpcJsDataSource extends InputDataSource {
         if (streaming) {
             const wrapped = (call) => {
                 const reject = (error) => {
-                    call.destroy(error);
+                    failStreamingCall(call, error);
                 };
                 if (!this.#admitting) {
                     reject(Object.assign(new Error("gRPC connector is stopping"), { code: status.UNAVAILABLE }));
@@ -507,14 +516,16 @@ class GrpcStreamingSourceConsumer extends DataSourceEndpointConsumer {
 }
 class GrpcUnaryEndpointConsumer extends DataSourceEndpointConsumer {
     #handler;
+    #method;
     #streamContext;
     #pending = new Map();
     #traceAttributes;
     #tracer;
     #tracingEnabled;
-    constructor(endpoint, stream, handler) {
+    constructor(endpoint, stream, handler, method) {
         super(endpoint, stream);
         this.#handler = handler;
+        this.#method = method;
         this.#streamContext = makeStreamContext(stream, stream.resultStream(), new FunctionCollector((context, value) => stream.consume(context, value)), new FunctionCollector((context, value) => stream.errorStream().consume(context, value)));
         stream.setResultConsumer({ consume: (context, value) => this.consumeResult(context, value) });
         const tracing = stream.runtimeEnvironment().tracing();
@@ -636,9 +647,10 @@ class GrpcUnaryEndpointConsumer extends DataSourceEndpointConsumer {
                 const ending = this.#handler.endRequest(context, this.#streamContext, failure, state);
                 if (ending !== undefined)
                     await ending;
+                failure = undefined;
             }
             catch (error) {
-                failure ??= errorFromUnknown(error);
+                failure = errorFromUnknown(error);
                 if (span !== undefined)
                     spanError(span, failure);
             }
@@ -656,10 +668,8 @@ class GrpcUnaryEndpointConsumer extends DataSourceEndpointConsumer {
         }
         if (failure !== undefined)
             callback(failure);
-        else if (response === undefined)
-            callback(new Error("unary gRPC handler produced no response"));
         else
-            callback(null, response);
+            callback(null, response ?? create(this.#method.output));
     }
     consumeResult(context, value) {
         return consumePendingResult(context, value, this.#pending, this.#handler, this.#streamContext, this.endpoint());
@@ -775,9 +785,10 @@ class GrpcClientStreamingEndpointConsumer extends GrpcStreamingSourceConsumer {
                 spanError(span, failure);
             try {
                 await this.handler.endRequest(context, this.streamContext, failure, state);
+                failure = undefined;
             }
             catch (error) {
-                failure ??= errorFromUnknown(error);
+                failure = errorFromUnknown(error);
                 if (span !== undefined)
                     spanError(span, failure);
             }
@@ -793,7 +804,7 @@ class GrpcClientStreamingEndpointConsumer extends GrpcStreamingSourceConsumer {
         if (failure !== undefined)
             callback(failure);
         else
-            callback(null, response);
+            callback(null, response ?? create(this.#method.output));
     }
 }
 class GrpcServerStreamingEndpointConsumer extends GrpcStreamingSourceConsumer {
@@ -801,7 +812,7 @@ class GrpcServerStreamingEndpointConsumer extends GrpcStreamingSourceConsumer {
         return (call) => {
             const context = contextFromCall(call, this.tracingEnabled);
             observeGrpcHandler(context, this.handleCall(call, context), this.endpoint(), (failure) => {
-                call.destroy(failure);
+                failStreamingCall(call, failure);
             });
         };
     }
@@ -823,7 +834,7 @@ class GrpcServerStreamingEndpointConsumer extends GrpcStreamingSourceConsumer {
             span?.addEvent("begin_request.error", [stringAttribute("error", failure.message)]);
             this.endpoint().onBeginRequestFailed(context, failure);
             await sender.close();
-            call.destroy(failure);
+            failStreamingCall(call, failure);
             span?.end();
             return;
         }
@@ -879,9 +890,10 @@ class GrpcServerStreamingEndpointConsumer extends GrpcStreamingSourceConsumer {
                 spanError(span, failure);
             try {
                 await this.handler.endRequest(context, this.streamContext, failure, state);
+                failure = undefined;
             }
             catch (error) {
-                failure ??= errorFromUnknown(error);
+                failure = errorFromUnknown(error);
                 if (span !== undefined)
                     spanError(span, failure);
             }
@@ -898,7 +910,7 @@ class GrpcServerStreamingEndpointConsumer extends GrpcStreamingSourceConsumer {
         if (failure === undefined)
             call.end();
         else
-            call.destroy(failure);
+            failStreamingCall(call, failure);
     }
 }
 class GrpcBidiStreamingEndpointConsumer extends GrpcStreamingSourceConsumer {
@@ -906,7 +918,7 @@ class GrpcBidiStreamingEndpointConsumer extends GrpcStreamingSourceConsumer {
         return (call) => {
             const context = contextFromCall(call, this.tracingEnabled);
             observeGrpcHandler(context, this.handleCall(call, context), this.endpoint(), (failure) => {
-                call.destroy(failure);
+                failStreamingCall(call, failure);
             });
         };
     }
@@ -928,7 +940,7 @@ class GrpcBidiStreamingEndpointConsumer extends GrpcStreamingSourceConsumer {
             span?.addEvent("begin_request.error", [stringAttribute("error", failure.message)]);
             this.endpoint().onBeginRequestFailed(context, failure);
             await sender.close();
-            call.destroy(failure);
+            failStreamingCall(call, failure);
             span?.end();
             return;
         }
@@ -996,9 +1008,10 @@ class GrpcBidiStreamingEndpointConsumer extends GrpcStreamingSourceConsumer {
                 spanError(span, failure);
             try {
                 await this.handler.endRequest(context, this.streamContext, failure, state);
+                failure = undefined;
             }
             catch (error) {
-                failure ??= errorFromUnknown(error);
+                failure = errorFromUnknown(error);
                 if (span !== undefined)
                     spanError(span, failure);
             }
@@ -1015,7 +1028,7 @@ class GrpcBidiStreamingEndpointConsumer extends GrpcStreamingSourceConsumer {
         if (failure === undefined)
             call.end();
         else
-            call.destroy(failure);
+            failStreamingCall(call, failure);
     }
 }
 export function makeGrpcNoStreamingEndpointConsumer(stream, service, method, handler) {
@@ -1028,7 +1041,7 @@ export function makeGrpcNoStreamingEndpointConsumer(stream, service, method, han
         throw new Error(`endpoint ${endpointConfig.name} already exists`);
     }
     const endpoint = new DataSourceEndpoint(dataSource, endpointConfig.id);
-    const consumer = new GrpcUnaryEndpointConsumer(endpoint, stream, handler);
+    const consumer = new GrpcUnaryEndpointConsumer(endpoint, stream, handler, method);
     endpoint.addEndpointConsumer(consumer);
     dataSource.addEndpoint(endpoint);
     dataSource.add(service, method, consumer.handle());

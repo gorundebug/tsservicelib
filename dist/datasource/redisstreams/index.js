@@ -1,5 +1,6 @@
 import { SourceMetrics } from "../../internal/broker-source-metrics.js";
-import { InputDataSource, DataSourceEndpoint, DataSourceEndpointConsumer, MessageContext, MessageContextKey, FunctionCollector, makeStreamContext, newStreamId, applyDataSourceEndpointTracing, requireRedisStreamsDataConnectorConfig, requireRedisStreamsEndpointConfig, validateRedisStreamsEndpoint, errorFromUnknown, err } from "../../runtime/index.js";
+import { InputDataSource, DataSourceEndpoint, DataSourceEndpointConsumer, MessageContext, FunctionCollector, makeStreamContext, newStreamId, applyDataSourceEndpointTracing, requireRedisStreamsDataConnectorConfig, requireRedisStreamsEndpointConfig, validateRedisStreamsEndpoint, errorFromUnknown, err } from "../../runtime/index.js";
+import { PendingRequests } from "../pending-requests.js";
 import { cancellation, Session, entryMetadata, BYTE_LIMIT, MESSAGE_LIMIT, DeletedPendingEntriesError, wait, PENDING_MESSAGES } from "../../internal/redis/client.js";
 const settlementContexts = new WeakMap();
 /** Explicit native XACK; returns the server's affected PEL entry count. */
@@ -26,10 +27,8 @@ export class ConsumerMessage {
         return this.session.ack(this.message.id, this.epoch, settlementContexts.get(this) ?? this.context);
     }
 }
-const requestIdentity = new MessageContextKey(undefined);
 class Request {
     state;
-    identity = newStreamId();
     completed = false;
     retired = false;
     callbacks = new Map();
@@ -204,7 +203,7 @@ export class RedisStreamsDataSource extends InputDataSource {
 class EndpointConsumer extends DataSourceEndpointConsumer {
     ep;
     handler;
-    #pending = new Map();
+    #pending = new PendingRequests();
     #sc;
     constructor(ep, stream, handler) {
         super(ep, stream);
@@ -251,11 +250,10 @@ class EndpointConsumer extends DataSourceEndpointConsumer {
         context = context.withStreamId(id);
         settlementContexts.set(message, context);
         const request = new Request(state);
-        context = context.withLocalValue(requestIdentity, request.identity);
         const hasResult = this.stream().resultStream() !== undefined;
         const started = this.ep.onRequestStart(context);
         if (hasResult) {
-            this.#pending.set(request.identity, request);
+            context = this.#pending.bind(context, id, request);
             this.ep.onPendingAdd(context, id);
         }
         let failure;
@@ -283,10 +281,11 @@ class EndpointConsumer extends DataSourceEndpointConsumer {
             await Promise.allSettled([...request.active]);
             if (waitCancelled && request.completed)
                 failure = undefined;
-            this.#pending.delete(request.identity);
             request.callbacks.clear();
-            if (hasResult)
+            if (hasResult) {
+                this.#pending.remove(id, request);
                 this.ep.onPendingRemove(context, id);
+            }
             try {
                 await this.handler.endRequest(context, this.#sc, failure, state);
             }
@@ -304,12 +303,8 @@ class EndpointConsumer extends DataSourceEndpointConsumer {
             this.ep.onMissingStreamId(context);
             return;
         }
-        const identity = context.localValue(requestIdentity);
-        const request = identity ? this.#pending.get(identity) : undefined;
-        if (!request ||
-            request.retired ||
-            request.completed ||
-            context.localValue(requestIdentity) !== request.identity) {
+        const request = this.#pending.find(context, this.ep);
+        if (!request || request.retired || request.completed) {
             this.ep.onLateResult(context, id);
             return;
         }

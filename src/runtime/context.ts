@@ -317,13 +317,16 @@ export class MessageContext extends Context {
   }
 
   public streamId(): string | undefined {
-    return this.#messageState.metadata?.get(STREAM_ID_HEADER);
+    const streamId = this.#messageState.metadata?.get(STREAM_ID_HEADER);
+    return streamId === "" ? undefined : streamId;
   }
 
+  /** An empty ID clears the current one, so the next Input generates its own. */
   public withStreamId(streamId: string): MessageContext {
     const metadata = new Map(this.metadata());
-    metadata.set(STREAM_ID_HEADER, streamId);
-    return this.clone({ metadata });
+    if (streamId === "") metadata.delete(STREAM_ID_HEADER);
+    else metadata.set(STREAM_ID_HEADER, streamId);
+    return this.clone({ metadata: metadata.size === 0 ? undefined : metadata });
   }
 
   public priority(): number | undefined {
@@ -364,7 +367,7 @@ export class MessageContext extends Context {
     const names = tracingEnabled ? TRACING_TRANSPORT_HEADERS : STREAM_TRANSPORT_HEADERS;
     for (const name of names) {
       const value = this.#messageState.metadata?.get(name);
-      if (value !== undefined) {
+      if (value !== undefined && !(name === STREAM_ID_HEADER && value === "")) {
         result.set(name, value);
       }
     }

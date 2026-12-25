@@ -256,12 +256,17 @@ export class MessageContext extends Context {
         return this.clone({ metadata: copy.size === 0 ? undefined : copy, samplingEnabled });
     }
     streamId() {
-        return this.#messageState.metadata?.get(STREAM_ID_HEADER);
+        const streamId = this.#messageState.metadata?.get(STREAM_ID_HEADER);
+        return streamId === "" ? undefined : streamId;
     }
+    /** An empty ID clears the current one, so the next Input generates its own. */
     withStreamId(streamId) {
         const metadata = new Map(this.metadata());
-        metadata.set(STREAM_ID_HEADER, streamId);
-        return this.clone({ metadata });
+        if (streamId === "")
+            metadata.delete(STREAM_ID_HEADER);
+        else
+            metadata.set(STREAM_ID_HEADER, streamId);
+        return this.clone({ metadata: metadata.size === 0 ? undefined : metadata });
     }
     priority() {
         return this.#messageState.priority;
@@ -292,7 +297,7 @@ export class MessageContext extends Context {
         const names = tracingEnabled ? TRACING_TRANSPORT_HEADERS : STREAM_TRANSPORT_HEADERS;
         for (const name of names) {
             const value = this.#messageState.metadata?.get(name);
-            if (value !== undefined) {
+            if (value !== undefined && !(name === STREAM_ID_HEADER && value === "")) {
                 result.set(name, value);
             }
         }

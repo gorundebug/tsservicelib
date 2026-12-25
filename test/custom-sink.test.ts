@@ -90,10 +90,6 @@ class Handler implements EndpointHandler<State, string, Error> {
   public readonly events: string[] = [];
   public fail = false;
 
-  public getStreamId(_context: MessageContext, value: string): string {
-    return `stream-${value}`;
-  }
-
   public beginRequest(
     context: MessageContext,
     _stream: Stream
@@ -160,7 +156,7 @@ await test("custom sink preserves lifecycle, multi-push and completion callback"
   await harness.source.emit(new MessageContext().withStreamId("original"), "value");
   await harness.dataSink.stop(Context.background());
 
-  assert.deepEqual(harness.handler.events, ["begin", "consume:stream-value:value", "end"]);
+  assert.deepEqual(harness.handler.events, ["begin", "consume:original:value", "end"]);
   assert.deepEqual(
     harness.results.values.map((value) => value.message),
     ["result-1", "result-2"]
@@ -184,7 +180,7 @@ await test("custom sink reports handler failure to EndRequest and callback", asy
 
   assert.deepEqual(harness.handler.events, [
     "begin",
-    "consume:stream-value:value",
+    "consume::value",
     "end:sink failure"
   ]);
   assert.equal(callbackFailure?.message, "sink failure");
@@ -235,8 +231,8 @@ await test("custom sink shares one endpoint between independent sink streams", a
   await second.consume(new MessageContext(), "second");
   await dataSink.stop(Context.background());
 
-  assert.deepEqual(firstHandler.events, ["begin", "consume:stream-first:first", "end"]);
-  assert.deepEqual(secondHandler.events, ["begin", "consume:stream-second:second", "end"]);
+  assert.deepEqual(firstHandler.events, ["begin", "consume::first", "end"]);
+  assert.deepEqual(secondHandler.events, ["begin", "consume::second", "end"]);
 });
 
 await test("custom sink rollback preserves context and retains failed cleanup for retry", async (t) => {

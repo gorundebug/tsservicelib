@@ -104,7 +104,6 @@ for (const [protocol, type, server, implementation, prefix, options] of cases) {
     const upstream = new ConsumedStream(upstreamConfig, env, env.serde(stringSerdeType));
     const output = makeSinkStream(sinkConfig, upstream);
     adapter[`make${prefix}EndpointConsumer`](output, {
-      getStreamId: () => "test",
       beginRequest: (c) => ({ context: c, state: undefined }),
       consumeMessage: () => {},
       endRequest: () => {}

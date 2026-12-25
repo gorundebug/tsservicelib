@@ -150,10 +150,10 @@ export class KeyedJoinStorage {
                     else if (locationAfterCallback !== undefined && renewTTL && ttl > 0) {
                         if (locationAfterCallback === "previous")
                             this.#previous.delete(key);
+                        // The first value's context and callback keep owning the expiry:
+                        // its timer sees the renewed deadline and waits for the rest.
                         item.deadline = Date.now() + ttl;
                         this.#current.set(key, item);
-                        item.cancelDeadline();
-                        this.armDeadline(context, key, item, ttl);
                     }
                     return true;
                 });

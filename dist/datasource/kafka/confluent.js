@@ -1,8 +1,8 @@
 import { createRequire } from "node:module";
 import { makeEndpointTraceAttributes } from "../../runtime/endpoint-tracing.js";
-import { applyDataSourceEndpointTracing, ContextDeadlineExceededError, DataSourceEndpoint, DataSourceEndpointConsumer, FunctionCollector, InputDataSource, MessageContext, RotatingMap, RuntimeDrainTimeoutError, RuntimeTaskRegistry, TRACE_SAMPLING_HEADER, boolAttribute, err, errorFromUnknown, makeStreamContext, newStreamId, requireKafkaDataConnectorConfig, requireKafkaEndpointConfig, settleWithinDeadline, spanError, stringAttribute } from "../../runtime/index.js";
+import { applyDataSourceEndpointTracing, ContextDeadlineExceededError, DataSourceEndpoint, DataSourceEndpointConsumer, FunctionCollector, InputDataSource, MessageContext, RuntimeDrainTimeoutError, RuntimeTaskRegistry, STREAM_ID_HEADER, TRACE_SAMPLING_HEADER, boolAttribute, err, errorFromUnknown, makeStreamContext, newStreamId, requireKafkaDataConnectorConfig, requireKafkaEndpointConfig, settleWithinDeadline, spanError, stringAttribute } from "../../runtime/index.js";
+import { PendingRequests } from "../pending-requests.js";
 import { librdkafkaStatisticsOptions } from "../../runtime/telemetry/librdkafka-statistics.js";
-const PENDING_ROTATION_INTERVAL_MS = 30_000;
 const RECONNECT_DELAY_MS = 100;
 const require = createRequire(import.meta.url);
 let confluentKafka;
@@ -480,7 +480,7 @@ class KafkaEndpointConsumer extends DataSourceEndpointConsumer {
     #streamContext;
     #handler;
     #tasks = new RuntimeTaskRegistry();
-    #pending;
+    #pending = new PendingRequests();
     #waiters = [];
     #traceAttributes;
     #tracingEnabled;
@@ -500,16 +500,12 @@ class KafkaEndpointConsumer extends DataSourceEndpointConsumer {
         this.#tracer = tracing?.tracer(stream.runtimeEnvironment().serviceConfig().name);
         this.#traceAttributes = makeEndpointTraceAttributes(stream, endpoint.name);
     }
-    start(context) {
+    start() {
         if (this.#started || this.#tasks.activeCount() !== 0)
             return Promise.reject(new Error(`Kafka endpoint ${this.endpoint().name} already started`));
         this.#tasks = new RuntimeTaskRegistry();
         this.#started = true;
         this.#stopped = false;
-        if (this.stream().resultStream() !== undefined) {
-            this.#pending = new RotatingMap(PENDING_ROTATION_INTERVAL_MS);
-            this.#pending.start(context);
-        }
         return Promise.resolve();
     }
     async stop(context) {
@@ -523,7 +519,6 @@ class KafkaEndpointConsumer extends DataSourceEndpointConsumer {
             this.#tasks.cancel(error);
             throw error;
         }
-        this.#pending?.stop(context);
     }
     stopAdmission() {
         if (!this.#started)
@@ -571,6 +566,14 @@ class KafkaEndpointConsumer extends DataSourceEndpointConsumer {
             }
             context = context.withMetadata(metadata);
         }
+        let receivedStreamId = "";
+        for (const [name, value] of record.headers) {
+            if (name.toLowerCase() === STREAM_ID_HEADER) {
+                receivedStreamId = Buffer.from(value).toString("utf8");
+            }
+        }
+        if (receivedStreamId !== "")
+            context = context.withStreamId(receivedStreamId);
         if (this.#tracingEnabled) {
             context = applyDataSourceEndpointTracing(context, this.stream().runtimeEnvironment(), this.endpoint().id);
         }
@@ -613,18 +616,8 @@ class KafkaEndpointConsumer extends DataSourceEndpointConsumer {
         ]);
         const result = new KafkaResult(state, span, hasResult);
         if (hasResult) {
-            try {
-                this.pending().set(streamId, result);
-                this.endpoint().onPendingAdd(context, streamId);
-            }
-            catch (error) {
-                const failure = errorFromUnknown(error);
-                if (span !== undefined)
-                    spanError(span, failure);
-                await this.#handler.endRequest(context, this.#streamContext, failure, state);
-                this.endpoint().onRequestEnd(context, startedAt, failure);
-                throw failure;
-            }
+            context = this.#pending.bind(context, streamId, result);
+            this.endpoint().onPendingAdd(context, streamId);
         }
         let failure;
         let resultWaitFailed = false;
@@ -653,7 +646,7 @@ class KafkaEndpointConsumer extends DataSourceEndpointConsumer {
             const resultCompleted = await result.retire();
             if (resultWaitFailed && resultCompleted)
                 failure = undefined;
-            this.pending().pop(streamId);
+            this.#pending.remove(streamId, result);
             this.endpoint().onPendingRemove(context, streamId);
         }
         failure ??= result.failure();
@@ -712,8 +705,8 @@ class KafkaEndpointConsumer extends DataSourceEndpointConsumer {
             this.endpoint().onMissingStreamId(context);
             return;
         }
-        const [result, found] = this.pending().get(streamId);
-        if (!found || result === undefined) {
+        const result = this.#pending.find(context, this.endpoint());
+        if (result === undefined) {
             this.endpoint().onLateResult(context, streamId);
             return;
         }
@@ -747,12 +740,6 @@ class KafkaEndpointConsumer extends DataSourceEndpointConsumer {
         finally {
             result.endCallback();
         }
-    }
-    pending() {
-        if (this.#pending === undefined) {
-            throw new Error(`Kafka endpoint ${this.endpoint().name} pending store is not started`);
-        }
-        return this.#pending;
     }
 }
 export function makeKafkaEndpointConsumer(stream, handler, factory) {

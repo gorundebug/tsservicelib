@@ -18,7 +18,6 @@ export declare class StreamContext<T, R, E> {
     errorCollect(context: MessageContext, value: E): Completion;
 }
 export interface EndpointHandler<H, T, R, E> {
-    getStreamId(context: MessageContext, value: Readonly<T>): string;
     beginRequest(context: MessageContext, stream: StreamContext<T, R, E>): {
         context: MessageContext;
         state: H;

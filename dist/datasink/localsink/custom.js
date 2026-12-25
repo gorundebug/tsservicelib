@@ -100,10 +100,9 @@ class CustomEndpointConsumer {
         }
     }
     async consumeTraced(context, value, endpoint, span) {
-        const originalContext = context;
-        const streamId = this.#handler.getStreamId(context, value);
-        context = context.withStreamId(streamId);
-        span?.setAttributes([stringAttribute("stream_id", streamId)]);
+        const streamId = context.streamId();
+        if (streamId !== undefined)
+            span?.setAttributes([stringAttribute("stream_id", streamId)]);
         let handlerContext;
         let handlerState;
         try {
@@ -144,7 +143,7 @@ class CustomEndpointConsumer {
                 endpoint.onRequestEnd(handlerContext, requestStarted, failure);
             }
         }
-        await this.#sinkCallback?.done(originalContext, value, failure);
+        await this.#sinkCallback?.done(context, value, failure);
     }
 }
 export function makeCustomEndpointConsumer(stream, handler) {

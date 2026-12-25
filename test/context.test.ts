@@ -162,3 +162,14 @@ await test("detached child drops cancellation and deadline but preserves message
   assert.equal(detached.samplingEnabled(), true);
   assert.equal(detached.transportMetadata().get(TRACE_SAMPLING_HEADER), "1");
 });
+
+await test("MessageContext treats an empty stream ID as absent", () => {
+  const cleared = new MessageContext().withStreamId("request-1").withStreamId("");
+  assert.equal(cleared.streamId(), undefined);
+  assert.equal(cleared.transportMetadata().has(STREAM_ID_HEADER), false);
+
+  // An empty transport header must not become an ID shared by unrelated requests.
+  const received = new MessageContext().withMetadata(new Map([[STREAM_ID_HEADER, ""]]));
+  assert.equal(received.streamId(), undefined);
+  assert.equal(received.transportMetadata().has(STREAM_ID_HEADER), false);
+});

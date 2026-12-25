@@ -13,9 +13,9 @@ import {
   InputDataSource,
   type Context,
   MessageContext,
-  RotatingMap,
   RuntimeDrainTimeoutError,
   RuntimeTaskRegistry,
+  STREAM_ID_HEADER,
   TRACE_SAMPLING_HEADER,
   boolAttribute,
   err,
@@ -38,9 +38,9 @@ import {
   type Tracer,
   type TypedInputStream
 } from "../../runtime/index.js";
+import { PendingRequests } from "../pending-requests.js";
 import { librdkafkaStatisticsOptions } from "../../runtime/telemetry/librdkafka-statistics.js";
 
-const PENDING_ROTATION_INTERVAL_MS = 30_000;
 const RECONNECT_DELAY_MS = 100;
 const require = createRequire(import.meta.url);
 let confluentKafka: typeof ConfluentKafka | undefined;
@@ -683,7 +683,7 @@ class KafkaEndpointConsumer<HandlerState, T, R, E>
   readonly #streamContext: StreamContext<T, R, E>;
   readonly #handler: EndpointHandler<HandlerState, T, R, E>;
   #tasks = new RuntimeTaskRegistry();
-  #pending: RotatingMap<string, KafkaResult<HandlerState, T, R, E>> | undefined;
+  readonly #pending = new PendingRequests<KafkaResult<HandlerState, T, R, E>>();
   readonly #waiters: (() => void)[] = [];
   readonly #traceAttributes: ReturnType<typeof makeEndpointTraceAttributes>;
   readonly #tracingEnabled: boolean;
@@ -714,16 +714,12 @@ class KafkaEndpointConsumer<HandlerState, T, R, E>
     this.#traceAttributes = makeEndpointTraceAttributes(stream, endpoint.name);
   }
 
-  public start(context: Context): Promise<void> {
+  public start(): Promise<void> {
     if (this.#started || this.#tasks.activeCount() !== 0)
       return Promise.reject(new Error(`Kafka endpoint ${this.endpoint().name} already started`));
     this.#tasks = new RuntimeTaskRegistry();
     this.#started = true;
     this.#stopped = false;
-    if (this.stream().resultStream() !== undefined) {
-      this.#pending = new RotatingMap(PENDING_ROTATION_INTERVAL_MS);
-      this.#pending.start(context);
-    }
     return Promise.resolve();
   }
 
@@ -736,7 +732,6 @@ class KafkaEndpointConsumer<HandlerState, T, R, E>
       this.#tasks.cancel(error);
       throw error;
     }
-    this.#pending?.stop(context);
   }
 
   public stopAdmission(): void {
@@ -801,6 +796,13 @@ class KafkaEndpointConsumer<HandlerState, T, R, E>
       }
       context = context.withMetadata(metadata);
     }
+    let receivedStreamId = "";
+    for (const [name, value] of record.headers) {
+      if (name.toLowerCase() === STREAM_ID_HEADER) {
+        receivedStreamId = Buffer.from(value).toString("utf8");
+      }
+    }
+    if (receivedStreamId !== "") context = context.withStreamId(receivedStreamId);
     if (this.#tracingEnabled) {
       context = applyDataSourceEndpointTracing(
         context,
@@ -850,16 +852,8 @@ class KafkaEndpointConsumer<HandlerState, T, R, E>
     ]);
     const result = new KafkaResult<HandlerState, T, R, E>(state, span, hasResult);
     if (hasResult) {
-      try {
-        this.pending().set(streamId, result);
-        this.endpoint().onPendingAdd(context, streamId);
-      } catch (error: unknown) {
-        const failure = errorFromUnknown(error);
-        if (span !== undefined) spanError(span, failure);
-        await this.#handler.endRequest(context, this.#streamContext, failure, state);
-        this.endpoint().onRequestEnd(context, startedAt, failure);
-        throw failure;
-      }
+      context = this.#pending.bind(context, streamId, result);
+      this.endpoint().onPendingAdd(context, streamId);
     }
     let failure: Error | undefined;
     let resultWaitFailed = false;
@@ -889,7 +883,7 @@ class KafkaEndpointConsumer<HandlerState, T, R, E>
     if (hasResult) {
       const resultCompleted = await result.retire();
       if (resultWaitFailed && resultCompleted) failure = undefined;
-      this.pending().pop(streamId);
+      this.#pending.remove(streamId, result);
       this.endpoint().onPendingRemove(context, streamId);
     }
     failure ??= result.failure();
@@ -942,8 +936,8 @@ class KafkaEndpointConsumer<HandlerState, T, R, E>
       this.endpoint().onMissingStreamId(context);
       return;
     }
-    const [result, found] = this.pending().get(streamId);
-    if (!found || result === undefined) {
+    const result = this.#pending.find(context, this.endpoint());
+    if (result === undefined) {
       this.endpoint().onLateResult(context, streamId);
       return;
     }
@@ -980,13 +974,6 @@ class KafkaEndpointConsumer<HandlerState, T, R, E>
     } finally {
       result.endCallback();
     }
-  }
-
-  private pending(): RotatingMap<string, KafkaResult<HandlerState, T, R, E>> {
-    if (this.#pending === undefined) {
-      throw new Error(`Kafka endpoint ${this.endpoint().name} pending store is not started`);
-    }
-    return this.#pending;
   }
 }
 

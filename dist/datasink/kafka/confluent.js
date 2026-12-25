@@ -369,13 +369,13 @@ class KafkaEndpointConsumer {
         }
     }
     async consumeTraced(context, value, endpoint, span) {
-        const streamId = this.#handler.getStreamId(context, value);
-        const streamContext = context.withStreamId(streamId);
-        span?.setAttributes([stringAttribute("stream_id", streamId)]);
+        const streamId = context.streamId();
+        if (streamId !== undefined)
+            span?.setAttributes([stringAttribute("stream_id", streamId)]);
         let state;
         let handlerContext;
         try {
-            const started = await this.#handler.beginRequest(streamContext, this.#stream);
+            const started = await this.#handler.beginRequest(context, this.#stream);
             state = started.state;
             handlerContext = started.context;
         }

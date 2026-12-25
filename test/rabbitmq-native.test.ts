@@ -219,7 +219,6 @@ function sinkHarness(
   const output = makeSinkStream<string, Error>(sinkConfig, upstream);
   const errors: (Error | undefined)[] = [];
   const handler: SinkHandler<undefined, string, never, Error> = {
-    getStreamId: (c) => c.streamId() ?? "publication",
     beginRequest: (c) => ({ context: c, state: undefined }),
     consumeMessage: (c, _sc, _s, value, message) => consume(c, message, value),
     endRequest: (_c, _sc, error) => {
@@ -828,7 +827,6 @@ await test(
     }
     output.errorStream().setConsumer(new Errors({ ...resultConfig, id: 4, name: "errors" }, env));
     const handler: SinkHandler<undefined, string, string, Error> = {
-      getStreamId: () => "caller",
       beginRequest: (c) => ({ context: c, state: undefined }),
       consumeMessage: async (c, _sc, _s, value, message) => {
         message.message = { body: Buffer.from(value) };

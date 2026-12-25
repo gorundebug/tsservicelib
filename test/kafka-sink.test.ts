@@ -219,9 +219,6 @@ interface State {
 
 class Handler implements EndpointHandler<State, string, Error>, Partitioner<string> {
   public readonly events: string[] = [];
-  public getStreamId(_context: MessageContext, value: string): string {
-    return value;
-  }
   public partition(_value: string, partitions: number): number {
     return partitions - 1;
   }
@@ -436,7 +433,6 @@ function makeResultHarness(mode: "skip" | "async" | "sync") {
   sink.errorStream().setConsumer(errors);
   const ended: (Error | undefined)[] = [];
   const handler: EndpointHandler<undefined, string, string> = {
-    getStreamId: (_context, value) => value,
     beginRequest: (context) => ({ context, state: undefined }),
     async consumeMessage(context, _stream, _state, value, message) {
       message.value = Buffer.from(value);

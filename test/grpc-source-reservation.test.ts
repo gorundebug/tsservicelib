@@ -161,12 +161,13 @@ for (const [mode, grpcMethodType, make] of modes) {
               return "message";
             },
             eof() {},
-            async endRequest(_context, _stream, _failure, state) {
+            async endRequest(_context, _stream, failure, state) {
               if (state === 1) firstEnded = true;
               if (state === 1 && phase === "end") {
                 entered.resolve();
                 await release.promise;
               }
+              if (failure !== undefined) throw failure;
             }
           };
         const service = {

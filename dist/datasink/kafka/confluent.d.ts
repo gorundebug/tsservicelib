@@ -47,7 +47,6 @@ export declare class SinkMessage<R> {
     skip(context: MessageContext, value: R): Completion;
 }
 export interface EndpointHandler<HandlerState, T, R> {
-    getStreamId(context: MessageContext, value: Readonly<T>): string;
     beginRequest(context: MessageContext, stream: Stream): {
         readonly context: MessageContext;
         readonly state: HandlerState;
