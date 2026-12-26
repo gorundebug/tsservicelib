@@ -3,6 +3,7 @@ import { type StreamConfig } from "./config/types.js";
 import type { RuntimeEnvironment, ServiceEnvironment } from "./environment/runtime-environment.js";
 import { type StartedSpan } from "./environment/tracing/tracing.js";
 import type { StreamSerde } from "./serde/serde.js";
+import type { SubStreamEntry } from "./substream-calls.js";
 export type Completion = void | Promise<void>;
 export interface Stream {
     readonly id: number;
@@ -27,6 +28,13 @@ export declare class SubStreamCollectorFunc<R> implements SubStreamCollector<R> 
 }
 export interface SubStream<T, R> {
     consume(context: MessageContext, value: T, collector: SubStreamCollector<R>): Promise<void>;
+}
+/**
+ * A callable SubStream that knows its configuration. The accessors of a
+ * generated service return it before the graph is built. Business functions
+ * need only SubStream.
+ */
+export interface SubStreamHandle<T, R> extends SubStream<T, R>, SubStreamEntry {
 }
 export type Caller<T> = Consumer<T>;
 export interface TypedStreamConsumer<T> extends RuntimeStream, Consumer<T> {

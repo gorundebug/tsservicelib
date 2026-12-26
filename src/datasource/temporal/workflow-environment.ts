@@ -1,3 +1,4 @@
+import { SubStreamCalls, type SubStreamEntry } from "../../runtime/substream-calls.js";
 import type {
   CanonicalConfig,
   JoinStorageGroup,
@@ -38,7 +39,12 @@ import {
   type JoinStorage,
   type JoinStorageConfig
 } from "../../runtime/store/join-storage.js";
-import type { Caller, RuntimeStream, TypedStream, TypedStreamConsumer } from "../../runtime/stream.js";
+import type {
+  Caller,
+  RuntimeStream,
+  TypedStream,
+  TypedStreamConsumer
+} from "../../runtime/stream.js";
 import { RuntimeTaskRegistry } from "../../runtime/task-registry.js";
 import { WorkflowPriorityTaskPool, WorkflowTaskPool } from "./workflow-pool.js";
 import { WorkflowMetrics, WorkflowTracing, workflowLogger } from "./workflow-telemetry.js";
@@ -51,6 +57,7 @@ import { WorkflowMetrics, WorkflowTracing, workflowLogger } from "./workflow-tel
  * semantics are reused; Temporal owns the durable execution and timer.
  */
 export class TemporalWorkflowEnvironment implements RuntimeEnvironment {
+  readonly #subStreamCalls = new SubStreamCalls();
   readonly #config: RuntimeConfig;
   readonly #serviceId: number;
   readonly #serdeRegistry: SerdeRegistry;
@@ -117,8 +124,19 @@ export class TemporalWorkflowEnvironment implements RuntimeEnvironment {
     return this.#config;
   }
 
-  public registerNodeConfigListener(listener: ConfigListener, _identity: ConfigListenerIdentity): void {
+  public registerNodeConfigListener(
+    listener: ConfigListener,
+    _identity: ConfigListenerIdentity
+  ): void {
     this.registerConfigListener(listener);
+  }
+
+  public registerSubStreamCall(entry: SubStreamEntry): void {
+    this.#subStreamCalls.register(undefined, entry);
+  }
+
+  public subStreamCalls(): SubStreamCalls {
+    return this.#subStreamCalls;
   }
 
   /** Accept shared makers; workflow history fixes config and there is no initial replay. */
@@ -278,6 +296,7 @@ export class TemporalWorkflowEnvironment implements RuntimeEnvironment {
         }
       }
     }
+    this.#subStreamCalls.finish(this.runtimeConfig().config().streams, this.runtimeStreamIds());
   }
 
   public serdeRegistry(): SerdeRegistry {
@@ -340,7 +359,10 @@ export class TemporalWorkflowEnvironment implements RuntimeEnvironment {
     );
   }
 
-  public makeLinkRecorder(source: RuntimeStream, consumer: RuntimeStream): (context: MessageContext) => void {
+  public makeLinkRecorder(
+    source: RuntimeStream,
+    consumer: RuntimeStream
+  ): (context: MessageContext) => void {
     const key = graphLinkKey(source.id, consumer.id);
     const grouping = this.runtimeConfig().streamById(consumer.id);
     const counter = this.#metrics.enabled()
@@ -516,7 +538,6 @@ class WorkflowInstrumentedCaller<T> implements Caller<T> {
     private readonly tracer: Tracer,
     private readonly traceAttributes: readonly Attribute[]
   ) {}
-
 
   public consume(context: MessageContext, value: T): void | Promise<void> {
     this.recordCall(context);

@@ -354,11 +354,28 @@ export function runtimeToCanonicalConfig(environment: RuntimeEnvironment): Canon
     endpoints.set(endpoint.id, { ...endpoint });
   }
 
+  // The function behind a stream with an endpoint belongs to that endpoint.
+  const calls = environment.subStreamCalls();
+  const endpointCalls = new Map<number, Set<number>>();
+  const streamsWithCalls = streams.map((stream) => {
+    const idCalls = calls.entriesOf(stream.id);
+    if (idCalls.length === 0) return stream;
+    const idEndpoint = "idEndpoint" in stream ? stream.idEndpoint : undefined;
+    if (typeof idEndpoint !== "number") return { ...stream, idCalls };
+    const known = endpointCalls.get(idEndpoint) ?? new Set<number>();
+    idCalls.forEach((id) => known.add(id));
+    endpointCalls.set(idEndpoint, known);
+    return stream;
+  });
+
   return {
     ...configured,
-    streams,
+    streams: streamsWithCalls,
     dataConnectors: [...connectors.values()],
-    endpoints: [...endpoints.values()],
+    endpoints: [...endpoints.values()].map((endpoint) => {
+      const idCalls = endpointCalls.get(endpoint.id);
+      return idCalls === undefined ? endpoint : { ...endpoint, idCalls: [...idCalls] };
+    }),
     pools: configured.pools.map((pool) => ({
       ...pool,
       executorsCount:

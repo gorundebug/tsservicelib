@@ -1,4 +1,5 @@
 import type { CanonicalConfig, ServiceConfig } from "../config/index.js";
+import { SubStreamCalls, type SubStreamEntry } from "../substream-calls.js";
 import { JoinStorageType, joinStorageType, type JoinStorageGroup } from "../config/types.js";
 import { makeExternalJoinStorage } from "../store/join-payload.js";
 import type { RuntimeConfig, RuntimeConfigStore } from "../config/index.js";
@@ -105,6 +106,14 @@ export interface ServiceEnvironment {
    * See docs/config-listener-contract.md.
    */
   registerConfigListener(listener: ConfigListener): void;
+  /**
+   * Declare that the function built by this maker calls a SubStream. Use the
+   * environment that the maker received: it knows the calling stream. Pass the
+   * value returned by the service accessor, next to the place that puts it into
+   * the dependencies of the function. The graph is validated when it is
+   * complete; a mistake stops the startup.
+   */
+  registerSubStreamCall(entry: SubStreamEntry): void;
   log(): Logger;
   metrics(): Metrics;
   tracing(): Tracing | undefined;
@@ -115,6 +124,8 @@ export interface RuntimeEnvironment extends ServiceEnvironment {
   waitSubStreamResult?(result: Promise<void>): Promise<void>;
   /** SDK-only maker registration. Business code uses registerConfigListener(listener). */
   registerNodeConfigListener(listener: ConfigListener, identity: ConfigListenerIdentity): void;
+  /** SDK-only registry of the calls declared through maker environments. */
+  subStreamCalls(): SubStreamCalls;
   runtimeConfig(): RuntimeConfig;
   serviceConfig(): ServiceConfig;
   registerStream(stream: RuntimeStream): void;
@@ -182,6 +193,7 @@ export class ServiceRuntimeEnvironment<
   readonly #configListeners: ConfigListenerRegistration[] = [];
   #unsubscribeConfigListeners: (() => void) | undefined;
   #configListenersClosed = false;
+  readonly #subStreamCalls = new SubStreamCalls();
   #configListenerContext: Context | undefined;
   readonly #pendingConfigListenerErrors: {
     failure: Error;
@@ -247,6 +259,14 @@ export class ServiceRuntimeEnvironment<
         event: "error"
       });
     }
+  }
+
+  public registerSubStreamCall(entry: SubStreamEntry): void {
+    this.#subStreamCalls.register(undefined, entry);
+  }
+
+  public subStreamCalls(): SubStreamCalls {
+    return this.#subStreamCalls;
   }
 
   public registerConfigListener(listener: ConfigListener): void {
@@ -507,6 +527,7 @@ export class ServiceRuntimeEnvironment<
         }
       }
     }
+    this.#subStreamCalls.finish(runtime.config().streams, this.runtimeStreamIds());
   }
 
   public registerStorage(storage: Storage): void {
@@ -712,7 +733,6 @@ class InstrumentedCaller<T> implements Caller<T> {
     private readonly tracer: Tracer,
     private readonly traceAttributes: readonly Attribute[]
   ) {}
-
 
   public consume(context: MessageContext, value: T): void | Promise<void> {
     this.recordCall(context);

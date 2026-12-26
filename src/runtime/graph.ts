@@ -34,6 +34,7 @@ export * from "./serde/stream.js";
 export * from "./store/join-storage.js";
 export * from "./store/storage.js";
 export * from "./stream.js";
+export type { SubStreamCaller, SubStreamEntry } from "./substream-calls.js";
 export * from "./task-registry.js";
 
 export { configListenerEnvironment } from "./environment/config-listener-environment.js";

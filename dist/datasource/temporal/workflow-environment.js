@@ -1,3 +1,4 @@
+import { SubStreamCalls } from "../../runtime/substream-calls.js";
 import { RuntimeConfig } from "../../runtime/config/runtime-config.js";
 import { Context } from "../../runtime/context.js";
 import { RuntimeCallerFactory } from "../../runtime/caller-factory.js";
@@ -18,6 +19,7 @@ import { WorkflowMetrics, WorkflowTracing, workflowLogger } from "./workflow-tel
  * semantics are reused; Temporal owns the durable execution and timer.
  */
 export class TemporalWorkflowEnvironment {
+    #subStreamCalls = new SubStreamCalls();
     #config;
     #serviceId;
     #serdeRegistry;
@@ -72,6 +74,12 @@ export class TemporalWorkflowEnvironment {
     }
     registerNodeConfigListener(listener, _identity) {
         this.registerConfigListener(listener);
+    }
+    registerSubStreamCall(entry) {
+        this.#subStreamCalls.register(undefined, entry);
+    }
+    subStreamCalls() {
+        return this.#subStreamCalls;
     }
     /** Accept shared makers; workflow history fixes config and there is no initial replay. */
     registerConfigListener(listener) {
@@ -200,6 +208,7 @@ export class TemporalWorkflowEnvironment {
                 }
             }
         }
+        this.#subStreamCalls.finish(this.runtimeConfig().config().streams, this.runtimeStreamIds());
     }
     serdeRegistry() {
         return this.#serdeRegistry;

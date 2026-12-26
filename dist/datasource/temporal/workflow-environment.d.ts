@@ -1,3 +1,4 @@
+import { SubStreamCalls, type SubStreamEntry } from "../../runtime/substream-calls.js";
 import type { CanonicalConfig, JoinStorageGroup, ServiceConfig } from "../../runtime/config/types.js";
 import { RuntimeConfig } from "../../runtime/config/runtime-config.js";
 import type { MessageContext } from "../../runtime/context.js";
@@ -34,6 +35,8 @@ export declare class TemporalWorkflowEnvironment implements RuntimeEnvironment {
     });
     runtimeConfig(): RuntimeConfig;
     registerNodeConfigListener(listener: ConfigListener, _identity: ConfigListenerIdentity): void;
+    registerSubStreamCall(entry: SubStreamEntry): void;
+    subStreamCalls(): SubStreamCalls;
     /** Accept shared makers; workflow history fixes config and there is no initial replay. */
     registerConfigListener(listener: ConfigListener): void;
     serviceConfig(): ServiceConfig;

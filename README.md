@@ -102,6 +102,23 @@ await service.getLookupSubStream().consume(
 );
 ```
 
+In the maker, declare the call next to the place that passes the handle to the
+function. Use the environment that the maker received; it already knows the
+calling stream, also for the maker of an endpoint function:
+
+```typescript
+this.makers.findOffers = (context, config, environment) => {
+  const lookup = this.getLookupSubStream();
+  environment.registerSubStreamCall(lookup);
+  return makeFindOffers(context, config, environment, { lookup });
+};
+```
+
+The service does not start when a call is registered on the service environment,
+twice, for a SubStream outside the graph, or as part of a cycle. Registration
+after the graph was built throws. The status graph shows the registered calls. An
+unregistered call still works; it is only missing from these checks.
+
 The collector may return `boolean` or `Promise<boolean>` and receives the caller's
 `MessageContext`. Preserve the supplied context in business emissions. Each
 concurrent or nested invocation owns separate completion state without copying

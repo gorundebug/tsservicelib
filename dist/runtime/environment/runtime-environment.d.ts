@@ -1,4 +1,5 @@
 import type { CanonicalConfig, ServiceConfig } from "../config/index.js";
+import { SubStreamCalls, type SubStreamEntry } from "../substream-calls.js";
 import { JoinStorageType, type JoinStorageGroup } from "../config/types.js";
 import type { RuntimeConfig, RuntimeConfigStore } from "../config/index.js";
 import type { Context, MessageContext } from "../context.js";
@@ -57,6 +58,14 @@ export interface ServiceEnvironment {
      * See docs/config-listener-contract.md.
      */
     registerConfigListener(listener: ConfigListener): void;
+    /**
+     * Declare that the function built by this maker calls a SubStream. Use the
+     * environment that the maker received: it knows the calling stream. Pass the
+     * value returned by the service accessor, next to the place that puts it into
+     * the dependencies of the function. The graph is validated when it is
+     * complete; a mistake stops the startup.
+     */
+    registerSubStreamCall(entry: SubStreamEntry): void;
     log(): Logger;
     metrics(): Metrics;
     tracing(): Tracing | undefined;
@@ -66,6 +75,8 @@ export interface RuntimeEnvironment extends ServiceEnvironment {
     waitSubStreamResult?(result: Promise<void>): Promise<void>;
     /** SDK-only maker registration. Business code uses registerConfigListener(listener). */
     registerNodeConfigListener(listener: ConfigListener, identity: ConfigListenerIdentity): void;
+    /** SDK-only registry of the calls declared through maker environments. */
+    subStreamCalls(): SubStreamCalls;
     runtimeConfig(): RuntimeConfig;
     serviceConfig(): ServiceConfig;
     registerStream(stream: RuntimeStream): void;
@@ -112,6 +123,8 @@ export interface RuntimeBuildable {
 export declare class ServiceRuntimeEnvironment<T extends CanonicalConfig = CanonicalConfig> implements RuntimeEnvironment {
     #private;
     constructor(config: RuntimeConfigStore<T>, serviceId: number, callerFactory?: CallerFactory, delayPool?: DelayPool, serdeRegistry?: SerdeRegistry, logger?: Logger, metrics?: Metrics, tracing?: Tracing, taskPools?: ReadonlyMap<string, TaskPool>, priorityTaskPools?: ReadonlyMap<string, PriorityTaskPool>, joinStorageFactory?: JoinStorageFactory);
+    registerSubStreamCall(entry: SubStreamEntry): void;
+    subStreamCalls(): SubStreamCalls;
     registerConfigListener(listener: ConfigListener): void;
     registerNodeConfigListener(listener: ConfigListener, identity: ConfigListenerIdentity): void;
     private countListener;

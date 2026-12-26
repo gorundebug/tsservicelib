@@ -1,3 +1,4 @@
+import { SubStreamCalls } from "../substream-calls.js";
 import { JoinStorageType, joinStorageType } from "../config/types.js";
 import { makeExternalJoinStorage } from "../store/join-payload.js";
 import { callerMetadata } from "../caller-metadata.js";
@@ -20,6 +21,7 @@ export class ServiceRuntimeEnvironment {
     #configListeners = [];
     #unsubscribeConfigListeners;
     #configListenersClosed = false;
+    #subStreamCalls = new SubStreamCalls();
     #configListenerContext;
     #pendingConfigListenerErrors = [];
     #serviceId;
@@ -66,6 +68,12 @@ export class ServiceRuntimeEnvironment {
                 event: "error"
             });
         }
+    }
+    registerSubStreamCall(entry) {
+        this.#subStreamCalls.register(undefined, entry);
+    }
+    subStreamCalls() {
+        return this.#subStreamCalls;
     }
     registerConfigListener(listener) {
         const service = this.serviceConfig();
@@ -272,6 +280,7 @@ export class ServiceRuntimeEnvironment {
                 }
             }
         }
+        this.#subStreamCalls.finish(runtime.config().streams, this.runtimeStreamIds());
     }
     registerStorage(storage) {
         if (this.#storages.has(storage)) {
