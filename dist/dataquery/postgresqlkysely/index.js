@@ -1,4 +1,5 @@
 import { makeEndpointConsumer, makeStatementConsumer } from "../index.js";
+import { errorFromUnknown } from "../../runtime/errors.js";
 import { PostgreSQLTransaction } from "./transaction.js";
 /** Keep native work and its cancellation inside the request lifetime.
  * Kysely's high-level signal option may release in the background after abort.
@@ -10,11 +11,17 @@ async function withConnection(context, db, execute) {
     signal.throwIfAborted();
     const executor = db.getExecutor();
     // Deliberately do not pass AbortableOperationOptions here: Kysely 0.29.9
-    // returns on abort and releases a late-acquired connection in a background
-    // continuation (RuntimeDriver.acquireConnection). Query must finish cleanup
-    // before endRequest. Pool acquisition can therefore finish after the Query
-    // deadline; connectTimeoutMs independently bounds native pg pool waiting.
-    return executor.provideConnection(async (connection) => {
+    // returns on abort while the statement is still running, and Query must finish
+    // cleanup before endRequest. Only the wait for a connection ends with the
+    // signal: a late one goes back to the pool without having been used.
+    const waiting = Promise.withResolvers();
+    let acquired = false;
+    const giveUp = () => {
+        if (!acquired)
+            waiting.reject(errorFromUnknown(signal.reason));
+    };
+    const work = executor.provideConnection(async (connection) => {
+        acquired = true;
         signal.throwIfAborted();
         await connection.collectSessionInfo?.();
         signal.throwIfAborted();
@@ -44,6 +51,13 @@ async function withConnection(context, db, execute) {
                 await cancellation;
         }
     });
+    signal.addEventListener("abort", giveUp, { once: true });
+    try {
+        return await Promise.race([work, waiting.promise]);
+    }
+    finally {
+        signal.removeEventListener("abort", giveUp);
+    }
 }
 async function readRows(run, handler, fetchSize, db, context, sc, state, value) {
     const query = await handler.buildQuery(context, sc, state, value, db);

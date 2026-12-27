@@ -4,6 +4,7 @@ import { makeEndpointConsumer, makeStatementConsumer, type NativeTransaction } f
 import type { TypedQueryStream } from "../../operators/query.js";
 import type { StreamContext } from "../index.js";
 import type { MessageContext } from "../../runtime/context.js";
+import { errorFromUnknown } from "../../runtime/errors.js";
 import type { Completion, Consumer } from "../../runtime/stream.js";
 import { PostgreSQLTransaction } from "./transaction.js";
 
@@ -63,11 +64,16 @@ async function withConnection<DB, Result>(
   signal.throwIfAborted();
   const executor = db.getExecutor();
   // Deliberately do not pass AbortableOperationOptions here: Kysely 0.29.9
-  // returns on abort and releases a late-acquired connection in a background
-  // continuation (RuntimeDriver.acquireConnection). Query must finish cleanup
-  // before endRequest. Pool acquisition can therefore finish after the Query
-  // deadline; connectTimeoutMs independently bounds native pg pool waiting.
-  return executor.provideConnection(async (connection) => {
+  // returns on abort while the statement is still running, and Query must finish
+  // cleanup before endRequest. Only the wait for a connection ends with the
+  // signal: a late one goes back to the pool without having been used.
+  const waiting = Promise.withResolvers<never>();
+  let acquired = false;
+  const giveUp = (): void => {
+    if (!acquired) waiting.reject(errorFromUnknown(signal.reason));
+  };
+  const work = executor.provideConnection(async (connection) => {
+    acquired = true;
     signal.throwIfAborted();
     await connection.collectSessionInfo?.();
     signal.throwIfAborted();
@@ -94,6 +100,12 @@ async function withConnection<DB, Result>(
       if (cancellation !== undefined) await cancellation;
     }
   });
+  signal.addEventListener("abort", giveUp, { once: true });
+  try {
+    return await Promise.race([work, waiting.promise]);
+  } finally {
+    signal.removeEventListener("abort", giveUp);
+  }
 }
 
 type Run = <Result>(

@@ -580,3 +580,24 @@ await scenario("exceptions and waiting for the pool", async (db) => {
   assert.deepEqual(await db.read(), [2]);
   await sleep(20); // The late connection returns to the pool by itself.
 });
+
+await scenario("a Query waits for the pool no longer than its deadline", async (db) => {
+  const consumers = [new Sink("Execute"), new Sink("Rows")] as const;
+  makeExecuteEndpointConsumer(consumers[0].stream, db.used.db, new Execute("SELECT 1"));
+  makeRowsEndpointConsumer(consumers[1].stream, db.used.db, new Execute("SELECT 1"));
+  const busy = await db.used.pool.connect();
+  try {
+    for (const query of consumers) {
+      const started = Date.now();
+      await query.run(new MessageContext().bounded(100), 0);
+      assert.ok(Date.now() - started < 2000);
+      assert.ok(query.errors[0] instanceof ContextDeadlineExceededError, String(query.errors[0]));
+    }
+  } finally {
+    busy.release();
+  }
+  await sleep(50); // The late connections return to the pool by themselves.
+  assert.equal(db.checkedOut(), 0);
+  await consumers[1].run(new MessageContext(), 0);
+  assert.equal(consumers[1].values.length, 1);
+});
