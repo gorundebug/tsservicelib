@@ -104,7 +104,13 @@ class InteropHandler implements EndpointHandler<HandlerState, Echo, Echo, Echo, 
     }
   }
 
-  public endRequest(): void {}
+  public endRequest(
+    _context: MessageContext,
+    _stream: StreamContext<Echo, Echo, Error>,
+    error: Error | undefined
+  ): void {
+    if (error !== undefined) throw error;
+  }
 }
 
 const connector: GrpcDataConnectorConfig = {
