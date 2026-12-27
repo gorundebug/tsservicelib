@@ -26,6 +26,7 @@ import type { Caller, RuntimeStream, TypedStreamConsumer } from "../../runtime/s
  */
 export declare class TemporalWorkflowEnvironment implements RuntimeEnvironment {
     #private;
+    readonly isDurableWorkflow = true;
     constructor(config: CanonicalConfig, serviceId: number, serdeRegistry: SerdeRegistry, telemetry?: {
         readonly logger?: Logger;
         readonly metrics?: Metrics;

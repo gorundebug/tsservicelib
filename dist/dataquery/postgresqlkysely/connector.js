@@ -9,7 +9,8 @@ export class Connector {
     name;
     db;
     operationTimeoutMs;
-    #pool;
+    /** @internal For transactions, which must be able to close a connection. */
+    pool;
     #lifecycleContext;
     /** A supplied pool transfers ownership to this connector; stop ends it. */
     constructor(config, logger = noopLogger, pool) {
@@ -26,7 +27,7 @@ export class Connector {
         this.id = config.id;
         this.name = config.name;
         this.operationTimeoutMs = config.operationTimeoutMs ?? 0;
-        this.#pool = pool ?? new Pool({
+        this.pool = pool ?? new Pool({
             connectionString: config.connectionString,
             max: config.connectionsCount,
             connectionTimeoutMillis: config.connectTimeoutMs ?? 0,
@@ -34,14 +35,18 @@ export class Connector {
         });
         // pg removes failed idle clients itself; observe its required error event
         // through the service logger instead of allowing EventEmitter to terminate.
-        this.#pool.on("error", () => {
+        this.pool.on("error", () => {
             if (this.#lifecycleContext !== undefined) {
                 logger.error(this.#lifecycleContext, "PostgreSQL idle connection failed", {
                     key: "connector", type: "string", value: this.name
                 });
             }
         });
-        this.db = new Kysely({ dialect: new PostgresDialect({ pool: this.#pool, cursor: Cursor, controlClient: Client }) });
+        // The pool listens only to idle clients. A connection lost while a request
+        // uses it rejects its statement and also emits "error", which would end the
+        // process without a listener.
+        this.pool.on("connect", (client) => { client.on("error", () => undefined); });
+        this.db = new Kysely({ dialect: new PostgresDialect({ pool: this.pool, cursor: Cursor, controlClient: Client }) });
     }
     async start(context) {
         context.signal().throwIfAborted();
@@ -54,7 +59,7 @@ export class Connector {
     async stopAdmission(_context) { }
     async stop(_context) {
         // This connector is the sole pool owner, including before Kysely initializes.
-        await this.#pool.end();
+        await this.pool.end();
     }
 }
 export function makeConnector(environment, config) {

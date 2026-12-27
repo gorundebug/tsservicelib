@@ -1,19 +1,28 @@
-/** Bind topology-only handles once. Never inspect SQL, keys or result values. */
-export function endpointMetrics(stream) {
-    const environment = stream.runtimeEnvironment();
-    const metrics = environment.metrics();
-    if (!metrics.enabled())
-        return undefined;
+/** Label a Query by its endpoint and a Statement, which has none, by the stream. */
+function metricScope(stream, environment) {
+    const id = stream.endpointId();
+    if (id === undefined) {
+        return environment.metrics().scope("dataquery_statement", {
+            statement: stream.name, operation: stream.config().queryOperation
+        });
+    }
     const config = environment.runtimeConfig();
-    const endpoint = config.endpointById(stream.endpointId());
+    const endpoint = config.endpointById(id);
     if (endpoint?.queryOperation === undefined)
         throw new Error("Query metrics require a Query endpoint configuration");
     const connector = config.dataConnectorById(endpoint.idDataConnector);
     if (connector === undefined)
         throw new Error("Query endpoint has no connector");
-    const scope = metrics.scope("dataquery_endpoint", {
+    return environment.metrics().scope("dataquery_endpoint", {
         connector: connector.name, endpoint: endpoint.name, operation: endpoint.queryOperation
     });
+}
+/** Bind topology-only handles once. Never inspect SQL, keys or result values. */
+export function endpointMetrics(stream) {
+    const environment = stream.runtimeEnvironment();
+    if (!environment.metrics().enabled())
+        return undefined;
+    const scope = metricScope(stream, environment);
     const failures = scope.counterVec("failures_total", "Failed Query endpoint requests");
     return {
         requests: scope.counter("requests_total", "Admitted Query endpoint requests"),

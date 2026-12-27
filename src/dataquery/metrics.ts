@@ -1,19 +1,34 @@
-import type { QueryStream } from "../operators/query.js";
-import type { QueryEndpointConfig } from "../runtime/config/types.js";
+import type { QueryEndpointConfig, StatementStreamConfig } from "../runtime/config/types.js";
+import type { RuntimeEnvironment } from "../runtime/environment/runtime-environment.js";
+import type { RuntimeStream } from "../runtime/stream.js";
 
-/** Bind topology-only handles once. Never inspect SQL, keys or result values. */
-export function endpointMetrics<T, R, E>(stream: QueryStream<T, R, E>) {
-  const environment = stream.runtimeEnvironment();
-  const metrics = environment.metrics();
-  if (!metrics.enabled()) return undefined;
+interface MeteredStream extends RuntimeStream {
+  endpointId(): number | undefined;
+}
+
+/** Label a Query by its endpoint and a Statement, which has none, by the stream. */
+function metricScope(stream: MeteredStream, environment: RuntimeEnvironment) {
+  const id = stream.endpointId();
+  if (id === undefined) {
+    return environment.metrics().scope("dataquery_statement", {
+      statement: stream.name, operation: (stream.config() as StatementStreamConfig).queryOperation
+    });
+  }
   const config = environment.runtimeConfig();
-  const endpoint = config.endpointById(stream.endpointId()) as QueryEndpointConfig | undefined;
+  const endpoint = config.endpointById(id) as QueryEndpointConfig | undefined;
   if (endpoint?.queryOperation === undefined) throw new Error("Query metrics require a Query endpoint configuration");
   const connector = config.dataConnectorById(endpoint.idDataConnector);
   if (connector === undefined) throw new Error("Query endpoint has no connector");
-  const scope = metrics.scope("dataquery_endpoint", {
+  return environment.metrics().scope("dataquery_endpoint", {
     connector: connector.name, endpoint: endpoint.name, operation: endpoint.queryOperation
   });
+}
+
+/** Bind topology-only handles once. Never inspect SQL, keys or result values. */
+export function endpointMetrics(stream: MeteredStream) {
+  const environment = stream.runtimeEnvironment();
+  if (!environment.metrics().enabled()) return undefined;
+  const scope = metricScope(stream, environment);
   const failures = scope.counterVec("failures_total", "Failed Query endpoint requests");
   return {
     requests: scope.counter("requests_total", "Admitted Query endpoint requests"),

@@ -3,6 +3,7 @@ import { JsonLogger } from "../dist/runtime/logging/json.js";
 const queryFixtureLogger = new JsonLogger({ write() {} });
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { MessageContext } from "../dist/runtime/context.js";
 import { Kysely, PostgresDialect, sql } from "kysely";
 import { Client, Pool } from "pg";
 import Cursor from "pg-cursor";
@@ -28,7 +29,7 @@ test("PostgreSQL Query native lifecycle", { skip: !dsn }, async () => {
       "execute"
     ]) {
       const abort = new AbortController();
-      const context = { signal: () => abort.signal };
+      const context = new MessageContext(abort.signal);
       const output = [],
         failures = [];
       const stream = {
@@ -259,7 +260,7 @@ test(
             errors = [],
             outcomes = [];
           const abort = new AbortController();
-          const context = { signal: () => abort.signal };
+          const context = new MessageContext(abort.signal);
           const stream = {
             consumeResult: async (_ctx, result) => output.push(result),
             errorStream: () => ({ emit: async (_ctx, error) => errors.push(error) }),
@@ -316,7 +317,6 @@ test(
     const db = new Kysely({
       dialect: new PostgresDialect({ pool, cursor: Cursor, controlClient: Client })
     });
-    const { MessageContext } = await import("../dist/runtime/context.js");
     const context = new MessageContext();
     const batch = 32,
       total = 10000;

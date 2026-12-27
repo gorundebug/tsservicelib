@@ -157,7 +157,12 @@ export class RuntimeConfig<T extends CanonicalConfig = CanonicalConfig> {
     for (const link of links) {
       if (link.order !== undefined) {
         const orderKey = linkKey(link.from, link.order);
-        if (!Number.isSafeInteger(link.order) || link.order <= 0 || this.streamById(link.from)?.type !== "Split" || orders.has(orderKey)) {
+        if (
+          !Number.isSafeInteger(link.order) ||
+          link.order <= 0 ||
+          this.streamById(link.from)?.type !== "Split" ||
+          orders.has(orderKey)
+        ) {
           throw new Error("order must be a unique positive integer on an outgoing Split link");
         }
         orders.add(orderKey);
@@ -258,7 +263,10 @@ export class RuntimeConfig<T extends CanonicalConfig = CanonicalConfig> {
         }
       }
       if (
-        (stream.type === "Input" || stream.type === "Sink" || stream.type === "Query") &&
+        (stream.type === "Input" ||
+          stream.type === "Sink" ||
+          stream.type === "Query" ||
+          stream.type === "Transaction") &&
         "idEndpoint" in stream
       ) {
         const endpointId = stream.idEndpoint;
@@ -405,7 +413,8 @@ export class RuntimeConfig<T extends CanonicalConfig = CanonicalConfig> {
       owner?.type === "Input" ||
       owner?.type === "Process" ||
       owner?.type === "Sink" ||
-      owner?.type === "Query"
+      owner?.type === "Query" ||
+      owner?.type === "Statement"
     );
   }
 

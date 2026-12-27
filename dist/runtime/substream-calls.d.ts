@@ -1,5 +1,5 @@
 import type { StreamConfig } from "./config/types.js";
-/** A callable SubStream returned by an accessor of the generated service. */
+/** A callable SubStream or Transaction returned by an accessor of the generated service. */
 export interface SubStreamEntry {
     config(): StreamConfig;
 }

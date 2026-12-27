@@ -4,7 +4,15 @@ import type { MessageContext } from "../runtime/context.js";
 import type { StreamSerde } from "../runtime/serde/serde.js";
 import { type Completion, type Consumer, type TypedStream, type TypedStreamConsumer } from "../runtime/stream.js";
 import { ErrorStream } from "./error.js";
-export declare class QueryStream<T, R, E> extends ConsumedStream<R> implements TypedStreamConsumer<T> {
+/** What a storage adapter needs from a Query or a Statement. */
+export interface TypedQueryStream<T, R, E> extends TypedStream<R> {
+    /** Undefined for a Statement, which has no endpoint. */
+    endpointId(): number | undefined;
+    errorStream(): Pick<ErrorStream<E>, "emit">;
+    setQueryConsumer(consumer: Consumer<T>): void;
+    consumeResult(context: MessageContext, value: R): Completion;
+}
+export declare class QueryStream<T, R, E> extends ConsumedStream<R> implements TypedQueryStream<T, R, E>, TypedStreamConsumer<T> {
     #private;
     constructor(config: QueryStreamConfig, source: TypedStream<T>);
     endpointId(): number;

@@ -24,4 +24,5 @@ export * from "./store/index.js";
 export * from "./stream.js";
 export type { SubStreamCaller, SubStreamEntry } from "./substream-calls.js";
 export * from "./task-registry.js";
+export * from "./transaction.js";
 export * from "./testlog/index.js";

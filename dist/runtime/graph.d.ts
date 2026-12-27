@@ -31,5 +31,6 @@ export * from "./store/storage.js";
 export * from "./stream.js";
 export type { SubStreamCaller, SubStreamEntry } from "./substream-calls.js";
 export * from "./task-registry.js";
+export * from "./transaction.js";
 export { configListenerEnvironment } from "./environment/config-listener-environment.js";
 //# sourceMappingURL=graph.d.ts.map

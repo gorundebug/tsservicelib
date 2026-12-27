@@ -26,8 +26,8 @@ export interface ServiceConfig extends NamedIdentity {
     readonly shutdownTimeout: number;
     readonly statusHandler: string;
 }
-export type TransformationType = "Case" | "CycleLink" | "Delay" | "Error" | "Filter" | "FlatMap" | "FlatMapIterable" | "Input" | "SubStream" | "Join" | "KeyBy" | "Map" | "Convert" | "Merge" | "MultiJoin" | "Process" | "Sink" | "Query" | "Split" | "When";
-export type TransformationName = "case" | "cycleLink" | "delay" | "error" | "filter" | "flatMap" | "flatMapIterable" | "input" | "substream" | "join" | "keyBy" | "map" | "convert" | "merge" | "multiJoin" | "process" | "sink" | "query" | "split" | "when";
+export type TransformationType = "Case" | "CycleLink" | "Delay" | "Error" | "Filter" | "FlatMap" | "FlatMapIterable" | "Input" | "SubStream" | "Join" | "KeyBy" | "Map" | "Convert" | "Merge" | "MultiJoin" | "Process" | "Sink" | "Query" | "Transaction" | "Statement" | "Split" | "When";
+export type TransformationName = "case" | "cycleLink" | "delay" | "error" | "filter" | "flatMap" | "flatMapIterable" | "input" | "substream" | "join" | "keyBy" | "map" | "convert" | "merge" | "multiJoin" | "process" | "sink" | "query" | "transaction" | "statement" | "split" | "when";
 export declare function transformationName(type: TransformationType): TransformationName;
 export interface StreamConfig extends NamedIdentity {
     readonly type: TransformationType;
@@ -158,6 +158,21 @@ export interface QueryStreamConfig extends StreamConfig {
     readonly valueType?: string | undefined;
     readonly idEndpoint: number;
 }
+/**
+ * A callable entry whose body runs inside a transaction of its endpoint.
+ * idSource is the producer of its result, as for SubStream.
+ */
+export interface TransactionStreamConfig extends StreamConfig {
+    readonly type: "Transaction";
+    readonly valueType: string;
+    readonly idEndpoint: number;
+}
+/** One operation on the connection of the current transaction, without an endpoint. */
+export interface StatementStreamConfig extends StreamConfig, FunctionConfig {
+    readonly type: "Statement";
+    readonly valueType: string;
+    readonly queryOperation: string;
+}
 export interface CaseStreamConfig extends StreamConfig, FunctionConfig {
     readonly type: "Case";
 }
@@ -171,7 +186,7 @@ export interface SplitStreamConfig extends StreamConfig {
 export interface CycleLinkStreamConfig extends StreamConfig {
     readonly type: "CycleLink";
 }
-export type AnyStreamConfig = InputStreamConfig | SubStreamConfig | MapStreamConfig | ConvertStreamConfig | FilterStreamConfig | JoinStreamConfig | MultiJoinStreamConfig | ProcessStreamConfig | FlatMapStreamConfig | FlatMapIterableStreamConfig | KeyByStreamConfig | MergeStreamConfig | SplitStreamConfig | CaseStreamConfig | SinkStreamConfig | QueryStreamConfig | CycleLinkStreamConfig | DelayStreamConfig | WhenStreamConfig;
+export type AnyStreamConfig = InputStreamConfig | SubStreamConfig | MapStreamConfig | ConvertStreamConfig | FilterStreamConfig | JoinStreamConfig | MultiJoinStreamConfig | ProcessStreamConfig | FlatMapStreamConfig | FlatMapIterableStreamConfig | KeyByStreamConfig | MergeStreamConfig | SplitStreamConfig | CaseStreamConfig | SinkStreamConfig | QueryStreamConfig | TransactionStreamConfig | StatementStreamConfig | CycleLinkStreamConfig | DelayStreamConfig | WhenStreamConfig;
 export interface DataConnectorConfig extends NamedIdentity {
     readonly type: DataConnectorType;
     readonly implementation: string;
@@ -510,6 +525,16 @@ export interface QueryStreamConfigDocument extends StreamConfigDocumentBase {
     readonly valueType?: string | undefined;
     readonly idEndpoint: number;
 }
+export interface TransactionStreamConfigDocument extends StreamConfigDocumentBase {
+    readonly type: 21 | "Transaction";
+    readonly valueType: string;
+    readonly idEndpoint: number;
+}
+export interface StatementStreamConfigDocument extends StreamConfigDocumentBase, FunctionConfigDocument {
+    readonly type: 22 | "Statement";
+    readonly valueType: string;
+    readonly queryOperation: string;
+}
 export interface CycleLinkStreamConfigDocument extends StreamConfigDocumentBase {
     readonly type: 14 | "CycleLink";
 }
@@ -798,9 +823,13 @@ export interface PostgreSQLKyselyDataConnectorConfig extends DataConnectorConfig
     readonly connectTimeoutMs: number;
     readonly operationTimeoutMs: number;
 }
+export type TransactionIsolationLevel = "ReadCommitted" | "RepeatableRead" | "Serializable";
 export interface QueryEndpointConfig extends EndpointConfig, FunctionConfig {
     readonly enabled: boolean;
-    readonly queryOperation: "Rows" | "Execute" | "GetObject" | "HeadObject" | "ListObjects" | "PutObject" | "DeleteObject";
+    readonly queryOperation: "Rows" | "Execute" | "GetObject" | "HeadObject" | "ListObjects" | "PutObject" | "DeleteObject" | "Transaction";
+    /** Options of the Transaction operation. No level keeps the default of the database. */
+    readonly isolationLevel?: TransactionIsolationLevel | undefined;
+    readonly readOnly?: boolean | undefined;
     readonly fetchSize: number;
     readonly sqlFile?: string | undefined;
     readonly bucket?: string | undefined;
@@ -814,7 +843,10 @@ export interface PostgreSQLKyselyDataConnectorConfigDocument extends DataConnect
 }
 export interface QueryEndpointConfigDocument extends EndpointConfigDocumentBase {
     readonly enabled?: boolean | undefined;
-    readonly queryOperation: "Rows" | "Execute" | "GetObject" | "HeadObject" | "ListObjects" | "PutObject" | "DeleteObject";
+    readonly queryOperation: "Rows" | "Execute" | "GetObject" | "HeadObject" | "ListObjects" | "PutObject" | "DeleteObject" | "Transaction";
+    /** Options of the Transaction operation. No level keeps the default of the database. */
+    readonly isolationLevel?: TransactionIsolationLevel | undefined;
+    readonly readOnly?: boolean | undefined;
     readonly fetchSize?: number | undefined;
     readonly sqlFile?: string | undefined;
     readonly bucket?: string | undefined;

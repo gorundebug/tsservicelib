@@ -287,6 +287,46 @@ native receive-credit/pause API, and a local admission limit is not native flow
 control. Builtin generation and authoring validation reject TypeScript RabbitMQ
 sources, including mixed graphs. See [the current upstream audit](test/native-probes/rabbitmq-credit-current.md).
 
+## Transaction
+
+A `Transaction<T, R>` is called like a SubStream, but its body runs inside a
+transaction of its endpoint. Every `Statement` below it, and every Query of the
+same connector, uses the connection of that transaction; the graph does not pass
+it around. The collector decides how the call ends:
+
+```typescript
+import {
+  TransactionCollectorFunc,
+  TransactionDecision
+} from "@gorundebug/tsservicelib/runtime/graph";
+
+await this.save.consume(
+  context,
+  order,
+  new TransactionCollectorFunc((_callerContext, result) => {
+    results.push(result);
+    return result.failed ? TransactionDecision.Rollback : TransactionDecision.Commit;
+  })
+);
+```
+
+The commit is executed after the collector and before `consume` resolves, so
+reply to a client after `consume`. `Rollback` is a decision, not an error.
+`Continue` waits for the next result; if the context ends without a decision, or
+the body throws, the transaction is rolled back. Lead a failed Statement through
+its error output to the result, otherwise nothing decides.
+
+Always pass the context that a function received: it carries the transaction. A
+deadline for one call is the bounded context returned by `beginRequest`.
+
+Failures of the transaction itself are subclasses of `TransactionError` with the
+original error as the cause. After `TransactionConflict` the call can be
+repeated; after `TransactionOutcomeUnknown` check the data first. The SDK repeats
+nothing by itself.
+
+A call inside another transaction of the same connector joins it. A Transaction
+cannot be called from a Temporal Workflow, only from an Activity.
+
 ## Endpoint lifecycle
 
 [Endpoint lifecycle](docs/endpoint-lifecycle.md) describes Begin rejection, successful completion, result callbacks,

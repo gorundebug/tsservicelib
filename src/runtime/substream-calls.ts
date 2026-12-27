@@ -1,6 +1,6 @@
-import type { StreamConfig } from "./config/types.js";
+import type { StreamConfig, TransformationType } from "./config/types.js";
 
-/** A callable SubStream returned by an accessor of the generated service. */
+/** A callable SubStream or Transaction returned by an accessor of the generated service. */
 export interface SubStreamEntry {
   config(): StreamConfig;
 }
@@ -9,6 +9,11 @@ export interface SubStreamEntry {
 export interface SubStreamCaller {
   readonly id: number;
   readonly name: string;
+}
+
+/** Entries that business code may call. */
+function isEntry(type: TransformationType | undefined): boolean {
+  return type === "SubStream" || type === "Transaction";
 }
 
 interface SubStreamCall {
@@ -59,9 +64,9 @@ export class SubStreamCalls {
           `stream "${caller.name}" that calls SubStream "${entry.name}" is not in the graph`
         );
       }
-      if (streams.get(entry.id)?.type !== "SubStream") {
+      if (!isEntry(streams.get(entry.id)?.type)) {
         failures.push(
-          `stream "${caller.name}" calls "${entry.name}", which is not a SubStream of this graph`
+          `stream "${caller.name}" calls "${entry.name}", which is not a SubStream or a Transaction of this graph`
         );
       }
     }
@@ -93,14 +98,17 @@ export class SubStreamCalls {
     // The body of an entry ends at another entry or an Input: the link that
     // returns the result to the entry is not a call.
     const called = (entry: number): SubStreamCaller[] => {
-      const result: SubStreamCaller[] = [];
+      // The endpoint function of a Transaction runs as part of its call.
+      const result = this.#calls
+        .filter((call) => call.caller.id === entry)
+        .map((call) => call.entry);
       const visited = new Set<number>();
       const pending = [...(consumers.get(entry) ?? [])];
       for (let id = pending.pop(); id !== undefined; id = pending.pop()) {
         const type = streams.get(id)?.type;
         if (visited.has(id)) continue;
         visited.add(id);
-        if (type === "SubStream" || type === "Input") continue;
+        if (isEntry(type) || type === "Input") continue;
         for (const call of this.#calls) if (call.caller.id === id) result.push(call.entry);
         pending.push(...(consumers.get(id) ?? []));
       }

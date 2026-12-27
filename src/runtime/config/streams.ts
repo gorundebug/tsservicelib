@@ -17,6 +17,8 @@ import type {
   ProcessStreamConfig,
   SinkStreamConfig,
   QueryStreamConfig,
+  TransactionStreamConfig,
+  StatementStreamConfig,
   SplitStreamConfig,
   StreamConfig,
   WhenStreamConfig
@@ -93,7 +95,8 @@ export function isJoinStreamConfig(value: StreamConfig): value is JoinStreamConf
     value.type === "Join" &&
     hasString(value, "valueType") &&
     hasNumber(value, "joinType") &&
-    typeof Reflect.get(value, "joinStorage") === "object" && Reflect.get(value, "joinStorage") !== null &&
+    typeof Reflect.get(value, "joinStorage") === "object" &&
+    Reflect.get(value, "joinStorage") !== null &&
     hasNumber(value, "ttl") &&
     hasBoolean(value, "renewTTL")
   );
@@ -107,7 +110,8 @@ export function isMultiJoinStreamConfig(value: StreamConfig): value is MultiJoin
   return (
     value.type === "MultiJoin" &&
     hasString(value, "valueType") &&
-    typeof Reflect.get(value, "joinStorage") === "object" && Reflect.get(value, "joinStorage") !== null &&
+    typeof Reflect.get(value, "joinStorage") === "object" &&
+    Reflect.get(value, "joinStorage") !== null &&
     hasNumber(value, "ttl") &&
     hasBoolean(value, "renewTTL")
   );
@@ -218,4 +222,30 @@ export function isQueryStreamConfig(value: StreamConfig): value is QueryStreamCo
 }
 export function requireQueryStreamConfig(value: StreamConfig | undefined): QueryStreamConfig {
   return requireStream(value, "Query", isQueryStreamConfig);
+}
+
+export function isTransactionStreamConfig(value: StreamConfig): value is TransactionStreamConfig {
+  return (
+    value.type === "Transaction" && hasString(value, "valueType") && hasNumber(value, "idEndpoint")
+  );
+}
+
+export function requireTransactionStreamConfig(
+  value: StreamConfig | undefined
+): TransactionStreamConfig {
+  return requireStream(value, "Transaction", isTransactionStreamConfig);
+}
+
+export function isStatementStreamConfig(value: StreamConfig): value is StatementStreamConfig {
+  return (
+    value.type === "Statement" &&
+    hasString(value, "valueType") &&
+    hasString(value, "queryOperation")
+  );
+}
+
+export function requireStatementStreamConfig(
+  value: StreamConfig | undefined
+): StatementStreamConfig {
+  return requireStream(value, "Statement", isStatementStreamConfig);
 }

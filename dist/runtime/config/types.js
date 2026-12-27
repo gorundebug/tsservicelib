@@ -18,6 +18,8 @@ const transformationNames = {
     Process: "process",
     Sink: "sink",
     Query: "query",
+    Transaction: "transaction",
+    Statement: "statement",
     Split: "split",
     When: "when"
 };

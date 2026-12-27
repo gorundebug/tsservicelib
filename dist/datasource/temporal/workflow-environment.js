@@ -19,6 +19,7 @@ import { WorkflowMetrics, WorkflowTracing, workflowLogger } from "./workflow-tel
  * semantics are reused; Temporal owns the durable execution and timer.
  */
 export class TemporalWorkflowEnvironment {
+    isDurableWorkflow = true;
     #subStreamCalls = new SubStreamCalls();
     #config;
     #serviceId;

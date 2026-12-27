@@ -192,7 +192,9 @@ const transformations = {
     17: "When",
     19: "Query",
     20: "Convert",
-    18: "SubStream"
+    18: "SubStream",
+    21: "Transaction",
+    22: "Statement"
 };
 function transformation(value, path) {
     if (typeof value === "number") {
@@ -264,6 +266,7 @@ const streamKeys = new Set([
     "valueType",
     "keyType",
     "idEndpoint",
+    "queryOperation",
     "joinType",
     "joinStorage",
     "ttl",
@@ -382,6 +385,21 @@ function parseStream(source, path) {
                 type,
                 valueType: optionalString(source.valueType, `${path}.valueType`),
                 idEndpoint: integer(source.idEndpoint, `${path}.idEndpoint`)
+            };
+        case "Transaction":
+            return {
+                ...common,
+                type,
+                valueType: stringValue(source.valueType, `${path}.valueType`),
+                idEndpoint: integer(source.idEndpoint, `${path}.idEndpoint`)
+            };
+        case "Statement":
+            return {
+                ...common,
+                ...functions,
+                type,
+                valueType: stringValue(source.valueType, `${path}.valueType`),
+                queryOperation: stringValue(source["queryOperation"], `${path}.queryOperation`)
             };
         case "CycleLink":
             return { ...common, type };
@@ -612,6 +630,8 @@ function parseConnector(source, path) {
 }
 const endpointKeys = new Set([
     "queryOperation",
+    "isolationLevel",
+    "readOnly",
     "fetchSize",
     "sqlFile",
     "bucket",
@@ -705,6 +725,8 @@ function parseEndpoint(source, path, connectorType) {
             ...functions,
             enabled: optionalBoolean(source.enabled, `${path}.enabled`) ?? true,
             queryOperation: stringValue(source["queryOperation"], `${path}.queryOperation`),
+            isolationLevel: optionalString(source["isolationLevel"], `${path}.isolationLevel`),
+            readOnly: optionalBoolean(source["readOnly"], `${path}.readOnly`),
             fetchSize: optionalInteger(source["fetchSize"], `${path}.fetchSize`) ?? 256,
             sqlFile: optionalString(source["sqlFile"], `${path}.sqlFile`),
             bucket: optionalString(source["bucket"], `${path}.bucket`)

@@ -107,7 +107,8 @@ export interface ServiceEnvironment {
    */
   registerConfigListener(listener: ConfigListener): void;
   /**
-   * Declare that the function built by this maker calls a SubStream. Use the
+   * Declare that the function built by this maker calls a SubStream or a
+   * Transaction. Use the
    * environment that the maker received: it knows the calling stream. Pass the
    * value returned by the service accessor, next to the place that puts it into
    * the dependencies of the function. The graph is validated when it is
@@ -122,6 +123,8 @@ export interface ServiceEnvironment {
 export interface RuntimeEnvironment extends ServiceEnvironment {
   /** Optional deterministic wait adapter; does not wait for graph quiescence. */
   waitSubStreamResult?(result: Promise<void>): Promise<void>;
+  /** True in a graph that a durable Workflow replays: it must not touch a store. */
+  readonly isDurableWorkflow?: boolean;
   /** SDK-only maker registration. Business code uses registerConfigListener(listener). */
   registerNodeConfigListener(listener: ConfigListener, identity: ConfigListenerIdentity): void;
   /** SDK-only registry of the calls declared through maker environments. */

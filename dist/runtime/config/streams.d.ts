@@ -1,4 +1,4 @@
-import type { CaseStreamConfig, CycleLinkStreamConfig, DelayStreamConfig, FilterStreamConfig, FlatMapIterableStreamConfig, FlatMapStreamConfig, InputStreamConfig, SubStreamConfig, JoinStreamConfig, KeyByStreamConfig, MapStreamConfig, ConvertStreamConfig, MergeStreamConfig, MultiJoinStreamConfig, ProcessStreamConfig, SinkStreamConfig, QueryStreamConfig, SplitStreamConfig, StreamConfig, WhenStreamConfig } from "./types.js";
+import type { CaseStreamConfig, CycleLinkStreamConfig, DelayStreamConfig, FilterStreamConfig, FlatMapIterableStreamConfig, FlatMapStreamConfig, InputStreamConfig, SubStreamConfig, JoinStreamConfig, KeyByStreamConfig, MapStreamConfig, ConvertStreamConfig, MergeStreamConfig, MultiJoinStreamConfig, ProcessStreamConfig, SinkStreamConfig, QueryStreamConfig, TransactionStreamConfig, StatementStreamConfig, SplitStreamConfig, StreamConfig, WhenStreamConfig } from "./types.js";
 export declare function isInputStreamConfig(value: StreamConfig): value is InputStreamConfig;
 export declare function requireInputStreamConfig(value: StreamConfig | undefined): InputStreamConfig;
 export declare function isSubStreamConfig(value: StreamConfig): value is SubStreamConfig;
@@ -37,4 +37,8 @@ export declare function isWhenStreamConfig(value: StreamConfig): value is WhenSt
 export declare function requireWhenStreamConfig(value: StreamConfig | undefined): WhenStreamConfig;
 export declare function isQueryStreamConfig(value: StreamConfig): value is QueryStreamConfig;
 export declare function requireQueryStreamConfig(value: StreamConfig | undefined): QueryStreamConfig;
+export declare function isTransactionStreamConfig(value: StreamConfig): value is TransactionStreamConfig;
+export declare function requireTransactionStreamConfig(value: StreamConfig | undefined): TransactionStreamConfig;
+export declare function isStatementStreamConfig(value: StreamConfig): value is StatementStreamConfig;
+export declare function requireStatementStreamConfig(value: StreamConfig | undefined): StatementStreamConfig;
 //# sourceMappingURL=streams.d.ts.map

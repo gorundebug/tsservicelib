@@ -48,7 +48,8 @@ export function isJoinStreamConfig(value) {
     return (value.type === "Join" &&
         hasString(value, "valueType") &&
         hasNumber(value, "joinType") &&
-        typeof Reflect.get(value, "joinStorage") === "object" && Reflect.get(value, "joinStorage") !== null &&
+        typeof Reflect.get(value, "joinStorage") === "object" &&
+        Reflect.get(value, "joinStorage") !== null &&
         hasNumber(value, "ttl") &&
         hasBoolean(value, "renewTTL"));
 }
@@ -58,7 +59,8 @@ export function requireJoinStreamConfig(value) {
 export function isMultiJoinStreamConfig(value) {
     return (value.type === "MultiJoin" &&
         hasString(value, "valueType") &&
-        typeof Reflect.get(value, "joinStorage") === "object" && Reflect.get(value, "joinStorage") !== null &&
+        typeof Reflect.get(value, "joinStorage") === "object" &&
+        Reflect.get(value, "joinStorage") !== null &&
         hasNumber(value, "ttl") &&
         hasBoolean(value, "renewTTL"));
 }
@@ -136,5 +138,19 @@ export function isQueryStreamConfig(value) {
 }
 export function requireQueryStreamConfig(value) {
     return requireStream(value, "Query", isQueryStreamConfig);
+}
+export function isTransactionStreamConfig(value) {
+    return (value.type === "Transaction" && hasString(value, "valueType") && hasNumber(value, "idEndpoint"));
+}
+export function requireTransactionStreamConfig(value) {
+    return requireStream(value, "Transaction", isTransactionStreamConfig);
+}
+export function isStatementStreamConfig(value) {
+    return (value.type === "Statement" &&
+        hasString(value, "valueType") &&
+        hasString(value, "queryOperation"));
+}
+export function requireStatementStreamConfig(value) {
+    return requireStream(value, "Statement", isStatementStreamConfig);
 }
 //# sourceMappingURL=streams.js.map

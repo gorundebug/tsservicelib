@@ -21,16 +21,21 @@ export function requirePostgreSQLKyselyDataConnectorConfig(value: DataConnectorC
   return value as PostgreSQLKyselyDataConnectorConfig;
 }
 
-export function requireQueryEndpointConfig(value: EndpointConfig | (Omit<QueryEndpointConfig, "queryOperation"> & { readonly queryOperation: string }) | undefined, connectorType?: 13 | 18): QueryEndpointConfig {
+export function requireQueryEndpointConfig(value: EndpointConfig | (Omit<QueryEndpointConfig, "queryOperation" | "isolationLevel"> & { readonly queryOperation: string; readonly isolationLevel?: string | undefined }) | undefined, connectorType?: 13 | 18): QueryEndpointConfig {
   if (value === undefined || !("queryOperation" in value) || !("fetchSize" in value) ||
       typeof value.fetchSize !== "number" || !("enabled" in value) || typeof value.enabled !== "boolean") {
     throw new Error("invalid Query endpoint config");
   }
-  const postgresOperations = ["Rows", "Execute"];
+  const postgresOperations = ["Rows", "Execute", "Transaction"];
   const s3Operations = ["GetObject", "HeadObject", "ListObjects", "PutObject", "DeleteObject"];
   const operations = connectorType === 13 ? postgresOperations : connectorType === 18 ? s3Operations : [...postgresOperations, ...s3Operations];
   if (typeof value.queryOperation !== "string" || !operations.includes(value.queryOperation)) throw new Error("Query operation is not supported by this connector");
   if (!Number.isSafeInteger(value.fetchSize) || value.fetchSize <= 0) throw new Error("Query fetchSize must be positive");
+  const isolationLevel = "isolationLevel" in value ? value.isolationLevel : undefined;
+  const readOnly = "readOnly" in value ? value.readOnly : undefined;
+  if (value.queryOperation !== "Transaction" && (isolationLevel !== undefined || readOnly === true)) throw new Error(`Query operation ${value.queryOperation} has no transaction options`);
+  if (isolationLevel !== undefined && !["ReadCommitted", "RepeatableRead", "Serializable"].includes(String(isolationLevel))) throw new Error("unknown transaction isolationLevel");
+  if (readOnly !== undefined && typeof readOnly !== "boolean") throw new Error("transaction readOnly must be a boolean");
   return value as QueryEndpointConfig;
 }
 

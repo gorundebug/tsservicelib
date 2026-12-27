@@ -10,9 +10,18 @@ import {
 } from "../runtime/stream.js";
 import { ErrorStream } from "./error.js";
 
+/** What a storage adapter needs from a Query or a Statement. */
+export interface TypedQueryStream<T, R, E> extends TypedStream<R> {
+  /** Undefined for a Statement, which has no endpoint. */
+  endpointId(): number | undefined;
+  errorStream(): Pick<ErrorStream<E>, "emit">;
+  setQueryConsumer(consumer: Consumer<T>): void;
+  consumeResult(context: MessageContext, value: R): Completion;
+}
+
 export class QueryStream<T, R, E>
   extends ConsumedStream<R>
-  implements TypedStreamConsumer<T>
+  implements TypedQueryStream<T, R, E>, TypedStreamConsumer<T>
 {
   readonly #endpointId: number;
   readonly #errorStream: ErrorStream<E>;

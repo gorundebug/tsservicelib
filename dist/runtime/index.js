@@ -23,5 +23,6 @@ export * from "./status/index.js";
 export * from "./store/index.js";
 export * from "./stream.js";
 export * from "./task-registry.js";
+export * from "./transaction.js";
 export * from "./testlog/index.js";
 //# sourceMappingURL=index.js.map

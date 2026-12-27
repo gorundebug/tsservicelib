@@ -13,6 +13,8 @@ export declare class Connector<DB> implements ManagedDataConnector {
     readonly name: string;
     readonly db: Kysely<DB>;
     readonly operationTimeoutMs: number;
+    /** @internal For transactions, which must be able to close a connection. */
+    readonly pool: Pool;
     /** A supplied pool transfers ownership to this connector; stop ends it. */
     constructor(config: PostgreSQLKyselyConfig, logger?: Logger, pool?: Pool);
     start(context: Context): Promise<void>;

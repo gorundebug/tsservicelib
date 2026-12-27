@@ -6,6 +6,7 @@ export * from "./flat-map.js";
 export * from "./flat-map-iterable.js";
 export * from "./input.js";
 export * from "./substream.js";
+export * from "./transaction.js";
 export * from "./join.js";
 export * from "./link.js";
 export * from "./functions.js";
@@ -17,5 +18,6 @@ export * from "./multi-join.js";
 export * from "./process.js";
 export * from "./sink.js";
 export * from "./query.js";
+export * from "./statement.js";
 export * from "./split.js";
 //# sourceMappingURL=index.js.map

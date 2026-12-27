@@ -1,3 +1,7 @@
+/** Entries that business code may call. */
+function isEntry(type) {
+    return type === "SubStream" || type === "Transaction";
+}
 /** Collects the calls declared by the makers of one graph. */
 export class SubStreamCalls {
     #calls = [];
@@ -31,8 +35,8 @@ export class SubStreamCalls {
             if (!streams.has(caller.id)) {
                 failures.push(`stream "${caller.name}" that calls SubStream "${entry.name}" is not in the graph`);
             }
-            if (streams.get(entry.id)?.type !== "SubStream") {
-                failures.push(`stream "${caller.name}" calls "${entry.name}", which is not a SubStream of this graph`);
+            if (!isEntry(streams.get(entry.id)?.type)) {
+                failures.push(`stream "${caller.name}" calls "${entry.name}", which is not a SubStream or a Transaction of this graph`);
             }
         }
         if (failures.length === 0) {
@@ -61,7 +65,10 @@ export class SubStreamCalls {
         // The body of an entry ends at another entry or an Input: the link that
         // returns the result to the entry is not a call.
         const called = (entry) => {
-            const result = [];
+            // The endpoint function of a Transaction runs as part of its call.
+            const result = this.#calls
+                .filter((call) => call.caller.id === entry)
+                .map((call) => call.entry);
             const visited = new Set();
             const pending = [...(consumers.get(entry) ?? [])];
             for (let id = pending.pop(); id !== undefined; id = pending.pop()) {
@@ -69,7 +76,7 @@ export class SubStreamCalls {
                 if (visited.has(id))
                     continue;
                 visited.add(id);
-                if (type === "SubStream" || type === "Input")
+                if (isEntry(type) || type === "Input")
                     continue;
                 for (const call of this.#calls)
                     if (call.caller.id === id)
