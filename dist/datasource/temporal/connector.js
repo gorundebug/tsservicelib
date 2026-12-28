@@ -19,7 +19,10 @@ const SDK_METRICS_BIND_ADDRESS_ENVIRONMENT = "TEMPORAL_SDK_METRICS_BIND_ADDRESS"
 let sdkMetricsBindAddress;
 let sdkRuntimeInstalled = false;
 export function temporalCronExpression(expression) {
-    return `0 ${expression.trim().split(/\s+/u).join(" ")}`;
+    // Temporal accepts the five-field DSL cron as is. Do not add a seconds field:
+    // Temporal reads six fields as minute through year, and only seven fields
+    // begin with seconds.
+    return expression.trim().split(/\s+/u).join(" ");
 }
 /**
  * Workflow interceptor modules shared by live Workers and offline history

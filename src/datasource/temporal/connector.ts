@@ -62,7 +62,10 @@ let sdkMetricsBindAddress: string | undefined;
 let sdkRuntimeInstalled = false;
 
 export function temporalCronExpression(expression: string): string {
-  return `0 ${expression.trim().split(/\s+/u).join(" ")}`;
+  // Temporal accepts the five-field DSL cron as is. Do not add a seconds field:
+  // Temporal reads six fields as minute through year, and only seven fields
+  // begin with seconds.
+  return expression.trim().split(/\s+/u).join(" ");
 }
 
 export type TemporalConnectorEndpointHandler = (

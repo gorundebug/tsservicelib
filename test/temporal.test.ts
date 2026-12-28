@@ -7,7 +7,7 @@ import {
 } from "@gorundebug/tsservicelib/datasource/temporal";
 
 await test("Temporal cron preserves portable minute semantics", () => {
-  assert.equal(temporalCronExpression("  */5   * * * * "), "0 */5 * * * *");
+  assert.equal(temporalCronExpression("  */5   * * * * "), "*/5 * * * *");
 });
 
 await test("workflow identity uses connector, endpoint and business MessageID", () => {
