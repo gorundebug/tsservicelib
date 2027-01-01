@@ -19,6 +19,7 @@ import type {
   QueryStreamConfig,
   TransactionStreamConfig,
   StatementStreamConfig,
+  CallGroupStreamConfig,
   SplitStreamConfig,
   StreamConfig,
   WhenStreamConfig
@@ -234,6 +235,15 @@ export function requireTransactionStreamConfig(
   value: StreamConfig | undefined
 ): TransactionStreamConfig {
   return requireStream(value, "Transaction", isTransactionStreamConfig);
+}
+
+export function isCallGroupStreamConfig(value: StreamConfig): value is CallGroupStreamConfig {
+  return value.type === "CallGroup" && hasString(value, "valueType") && hasString(value, "callMode") &&
+    hasNumber(value, "timeout") && hasBoolean(value, "stopEarly");
+}
+
+export function requireCallGroupStreamConfig(value: StreamConfig | undefined): CallGroupStreamConfig {
+  return requireStream(value, "CallGroup", isCallGroupStreamConfig);
 }
 
 export function isStatementStreamConfig(value: StreamConfig): value is StatementStreamConfig {

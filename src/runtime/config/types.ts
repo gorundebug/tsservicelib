@@ -50,6 +50,7 @@ export type TransformationType =
   | "Query"
   | "Transaction"
   | "Statement"
+  | "CallGroup"
   | "Split"
   | "When";
 
@@ -74,6 +75,7 @@ export type TransformationName =
   | "query"
   | "transaction"
   | "statement"
+  | "callGroup"
   | "split"
   | "when";
 
@@ -98,6 +100,7 @@ const transformationNames: Readonly<Record<TransformationType, TransformationNam
   Query: "query",
   Transaction: "transaction",
   Statement: "statement",
+  CallGroup: "callGroup",
   Split: "split",
   When: "when"
 };
@@ -277,6 +280,14 @@ export interface StatementStreamConfig extends StreamConfig, FunctionConfig {
   readonly queryOperation: string;
 }
 
+export interface CallGroupStreamConfig extends StreamConfig, FunctionConfig {
+  readonly type: "CallGroup";
+  readonly valueType: string;
+  readonly callMode: "Parallel" | "Sequential";
+  readonly timeout: number;
+  readonly stopEarly: boolean;
+}
+
 export interface CaseStreamConfig extends StreamConfig, FunctionConfig {
   readonly type: "Case";
 }
@@ -313,6 +324,7 @@ export type AnyStreamConfig =
   | QueryStreamConfig
   | TransactionStreamConfig
   | StatementStreamConfig
+  | CallGroupStreamConfig
   | CycleLinkStreamConfig
   | DelayStreamConfig
   | WhenStreamConfig;
@@ -747,6 +759,14 @@ export interface StatementStreamConfigDocument
   readonly type: 22 | "Statement";
   readonly valueType: string;
   readonly queryOperation: string;
+}
+
+export interface CallGroupStreamConfigDocument extends StreamConfigDocumentBase, FunctionConfigDocument {
+  readonly type: 23 | "CallGroup";
+  readonly valueType: string;
+  readonly callMode: "Parallel" | "Sequential";
+  readonly timeout: number;
+  readonly stopEarly?: boolean | undefined;
 }
 
 export interface CycleLinkStreamConfigDocument extends StreamConfigDocumentBase {
