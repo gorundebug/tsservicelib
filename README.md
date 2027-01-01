@@ -80,6 +80,17 @@ late delivery and release their stored callback references.
 For unary sources, `ResultContext.done()` does not complete the RPC: the response
 comes from `Sender.send()`. Streaming modes retain their own Done semantics.
 
+## CallGroup
+
+`CallGroup` invokes a fixed list of service-local SubStreams for each message
+in parallel or in declaration order. It collects the first result of each call
+under one shared timeout, then invokes a single results function. Optional early
+stopping cancels the group context and skips calls that have not started.
+The operator registers its calls automatically.
+
+See the [CallGroup guide](https://gorundebug.com/help/streams/call-group) for the
+configuration, typed callbacks, and runtime restrictions.
+
 ## Service-local SubStream
 
 SubStream makes a reusable graph callable from business code inside its owning
