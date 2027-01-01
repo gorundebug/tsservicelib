@@ -20,6 +20,7 @@ const transformationNames = {
     Query: "query",
     Transaction: "transaction",
     Statement: "statement",
+    CallGroup: "callGroup",
     Split: "split",
     When: "when"
 };

@@ -194,7 +194,8 @@ const transformations = {
     20: "Convert",
     18: "SubStream",
     21: "Transaction",
-    22: "Statement"
+    22: "Statement",
+    23: "CallGroup"
 };
 function transformation(value, path) {
     if (typeof value === "number") {
@@ -267,6 +268,9 @@ const streamKeys = new Set([
     "keyType",
     "idEndpoint",
     "queryOperation",
+    "callMode",
+    "timeout",
+    "stopEarly",
     "joinType",
     "joinStorage",
     "ttl",
@@ -393,6 +397,17 @@ function parseStream(source, path) {
                 valueType: stringValue(source.valueType, `${path}.valueType`),
                 idEndpoint: integer(source.idEndpoint, `${path}.idEndpoint`)
             };
+        case "CallGroup": {
+            const callMode = stringValue(source["callMode"], `${path}.callMode`);
+            if (callMode !== "Parallel" && callMode !== "Sequential")
+                throw new Error(`${path}.callMode is invalid`);
+            return {
+                ...common, ...functions, type, callMode,
+                valueType: stringValue(source.valueType, `${path}.valueType`),
+                timeout: integer(source["timeout"], `${path}.timeout`),
+                stopEarly: source["stopEarly"] === undefined ? false : booleanValue(source["stopEarly"], `${path}.stopEarly`)
+            };
+        }
         case "Statement":
             return {
                 ...common,

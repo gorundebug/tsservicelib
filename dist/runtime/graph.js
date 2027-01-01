@@ -16,6 +16,7 @@ export * from "./environment/metrics/metrics.js";
 export * from "./environment/metrics/noop.js";
 export * from "./environment/tracing/tracing.js";
 export * from "./errors.js";
+export * from "./call-group.js";
 export * from "./lifecycle.js";
 export * from "./pool/priority-task-pool.js";
 export * from "./pool/task-pool.js";

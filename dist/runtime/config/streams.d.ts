@@ -1,4 +1,4 @@
-import type { CaseStreamConfig, CycleLinkStreamConfig, DelayStreamConfig, FilterStreamConfig, FlatMapIterableStreamConfig, FlatMapStreamConfig, InputStreamConfig, SubStreamConfig, JoinStreamConfig, KeyByStreamConfig, MapStreamConfig, ConvertStreamConfig, MergeStreamConfig, MultiJoinStreamConfig, ProcessStreamConfig, SinkStreamConfig, QueryStreamConfig, TransactionStreamConfig, StatementStreamConfig, SplitStreamConfig, StreamConfig, WhenStreamConfig } from "./types.js";
+import type { CaseStreamConfig, CycleLinkStreamConfig, DelayStreamConfig, FilterStreamConfig, FlatMapIterableStreamConfig, FlatMapStreamConfig, InputStreamConfig, SubStreamConfig, JoinStreamConfig, KeyByStreamConfig, MapStreamConfig, ConvertStreamConfig, MergeStreamConfig, MultiJoinStreamConfig, ProcessStreamConfig, SinkStreamConfig, QueryStreamConfig, TransactionStreamConfig, StatementStreamConfig, CallGroupStreamConfig, SplitStreamConfig, StreamConfig, WhenStreamConfig } from "./types.js";
 export declare function isInputStreamConfig(value: StreamConfig): value is InputStreamConfig;
 export declare function requireInputStreamConfig(value: StreamConfig | undefined): InputStreamConfig;
 export declare function isSubStreamConfig(value: StreamConfig): value is SubStreamConfig;
@@ -39,6 +39,8 @@ export declare function isQueryStreamConfig(value: StreamConfig): value is Query
 export declare function requireQueryStreamConfig(value: StreamConfig | undefined): QueryStreamConfig;
 export declare function isTransactionStreamConfig(value: StreamConfig): value is TransactionStreamConfig;
 export declare function requireTransactionStreamConfig(value: StreamConfig | undefined): TransactionStreamConfig;
+export declare function isCallGroupStreamConfig(value: StreamConfig): value is CallGroupStreamConfig;
+export declare function requireCallGroupStreamConfig(value: StreamConfig | undefined): CallGroupStreamConfig;
 export declare function isStatementStreamConfig(value: StreamConfig): value is StatementStreamConfig;
 export declare function requireStatementStreamConfig(value: StreamConfig | undefined): StatementStreamConfig;
 //# sourceMappingURL=streams.d.ts.map

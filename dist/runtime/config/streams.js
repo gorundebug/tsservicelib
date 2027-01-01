@@ -145,6 +145,13 @@ export function isTransactionStreamConfig(value) {
 export function requireTransactionStreamConfig(value) {
     return requireStream(value, "Transaction", isTransactionStreamConfig);
 }
+export function isCallGroupStreamConfig(value) {
+    return value.type === "CallGroup" && hasString(value, "valueType") && hasString(value, "callMode") &&
+        hasNumber(value, "timeout") && hasBoolean(value, "stopEarly");
+}
+export function requireCallGroupStreamConfig(value) {
+    return requireStream(value, "CallGroup", isCallGroupStreamConfig);
+}
 export function isStatementStreamConfig(value) {
     return (value.type === "Statement" &&
         hasString(value, "valueType") &&

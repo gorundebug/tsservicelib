@@ -34,19 +34,28 @@ function composeSignal(signal, deadline) {
     if (deadline === undefined)
         return signal;
     const controller = new AbortController();
+    let timer;
     const abortFromParent = () => {
         clearTimeout(timer);
         signal.removeEventListener("abort", abortFromParent);
         if (!controller.signal.aborted)
             controller.abort(signal.reason);
     };
-    const timer = setTimeout(() => {
-        signal.removeEventListener("abort", abortFromParent);
-        if (!controller.signal.aborted) {
-            controller.abort(new ContextDeadlineExceededError());
-        }
-    }, Math.max(0, Math.ceil(deadline - contextNow())));
-    timer.unref?.();
+    const schedule = () => {
+        // Node timers overflow above the signed 32-bit millisecond range.
+        const remaining = Math.max(0, Math.ceil(deadline - contextNow()));
+        timer = setTimeout(() => {
+            if (deadline > contextNow()) {
+                schedule();
+                return;
+            }
+            signal.removeEventListener("abort", abortFromParent);
+            if (!controller.signal.aborted)
+                controller.abort(new ContextDeadlineExceededError());
+        }, Math.min(remaining, 2_147_483_647));
+        timer.unref?.();
+    };
+    schedule();
     signal.addEventListener("abort", abortFromParent, { once: true });
     // Cover an already-aborted parent and the generic EventTarget race between
     // inspecting a signal and subscribing to it.
