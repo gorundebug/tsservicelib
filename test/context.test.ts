@@ -112,10 +112,16 @@ await test("context deadlines remain available without the Node performance glob
   }
 });
 
-await test("early deadline timer has a typed reason independent of remaining time", () => {
+await test("early deadline timer waits for the deadline and then aborts with a typed reason", () => {
   const originalSetTimeout = globalThis.setTimeout;
+  const performanceDescriptor = Object.getOwnPropertyDescriptor(globalThis, "performance");
   const timer = { unref(): void {} } as unknown as ReturnType<typeof setTimeout>;
+  let now = 100;
   let fire: (() => void) | undefined;
+  Object.defineProperty(globalThis, "performance", {
+    configurable: true,
+    value: { now: () => now }
+  });
   globalThis.setTimeout = ((callback: () => void) => {
     fire = callback;
     return timer;
@@ -124,11 +130,21 @@ await test("early deadline timer has a typed reason independent of remaining tim
     const context = new MessageContext().bounded(60_000);
     assert.ok(fire);
     fire();
-    assert.ok((context.remainingMs() ?? 0) > 0);
+    assert.equal(context.remainingMs(), 60_000);
+    assert.equal(context.cancelled(), false);
+    now += 60_000;
+    assert.ok(fire);
+    fire();
+    assert.equal(context.remainingMs(), 0);
     assert.equal(context.cancelled(), true);
     assert.ok(context.signal().reason instanceof ContextDeadlineExceededError);
   } finally {
     globalThis.setTimeout = originalSetTimeout;
+    if (performanceDescriptor === undefined) {
+      Reflect.deleteProperty(globalThis, "performance");
+    } else {
+      Object.defineProperty(globalThis, "performance", performanceDescriptor);
+    }
   }
 });
 

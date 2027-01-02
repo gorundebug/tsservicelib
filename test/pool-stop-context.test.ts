@@ -146,6 +146,9 @@ await test("pool drain rechecks a deadline after an early timer wakeup", async (
     public override remainingMs(): number {
       return this.remaining;
     }
+    public override cancelled(): boolean {
+      return this.remaining === 0 || super.cancelled();
+    }
   }
   const context = new ControlledDeadline(new AbortController().signal);
   const pool = new TaskPool({ name: "early-timer", executorsCount: 1 });

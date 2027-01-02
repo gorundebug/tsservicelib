@@ -49,7 +49,7 @@ export async function awaitPoolDrain(drain, context, onTimeout) {
     onTimeout();
     const reason = context.signal().reason;
     if (reason instanceof ContextDeadlineExceededError ||
-        (!context.cancelled() && context.remainingMs() === 0)) {
+        (!context.signal().aborted && context.remainingMs() === 0)) {
         throw new RuntimeDrainTimeoutError(budget ?? 0);
     }
     throw errorFromUnknown(reason ?? new RuntimeStoppedError("pool shutdown was cancelled"));
