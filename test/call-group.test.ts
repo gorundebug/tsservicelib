@@ -10,8 +10,8 @@ class Results {
 }
 
 const common = { properties: new Properties(), pipeline: "main", idService: 1, idSources: [], xPos: 0, yPos: 0, valueType: "int32" };
-const entry = (id: number, idSource: number): SubStreamConfig => ({ ...common, id, idSource, name: `Sub${id}`, type: "SubStream" });
-const body = (id: number, idSource: number): MapStreamConfig => ({ ...common, id, idSource, name: `Map${id}`, type: "Map" });
+const entry = (id: number, idSource: number): SubStreamConfig => ({ ...common, id, idSource, name: `Sub${String(id)}`, type: "SubStream" });
+const body = (id: number, idSource: number): MapStreamConfig => ({ ...common, id, idSource, name: `Map${String(id)}`, type: "Map" });
 const echo: MapFunction<number, number> = { map(context, _stream, value, out) { return out.out(context, value); } };
 
 function fixture(mode: "Parallel" | "Sequential", timeout: number, stopEarly: boolean, second: MapFunction<number, number>,
@@ -39,14 +39,17 @@ function fixture(mode: "Parallel" | "Sequential", timeout: number, stopEarly: bo
   root.setSource(group);
   return { environment, group, async invoke(value: number) {
     await root.consume(new MessageContext(), value, { out: (_ctx, result) => { assert.equal(result, value); return true; } });
-    return outcomes.get(value)!;
+    const result = outcomes.get(value);
+    assert(result);
+    return result;
   } };
 }
 
 await test("CallGroup ordered calls see earlier outcomes and register edges", async () => {
   const f = fixture("Sequential", 1000, false, echo, (_ctx, value, results) => {
     assert(results.second.err instanceof CallNotFinishedError);
-    return value + results.first.value!;
+    assert(results.first.value !== undefined);
+    return value + results.first.value;
   });
   const result = await f.invoke(5);
   assert(result.first.ok());
@@ -68,11 +71,11 @@ await test("CallGroup keeps results separate and drops later results", async () 
 });
 
 for (const stopEarly of [false, true]) {
-  await test(`CallGroup cancellation during request (${stopEarly})`, async () => {
-    const keepAlive = setTimeout(() => {}, 2000);
+  await test(`CallGroup cancellation during request (${String(stopEarly)})`, async () => {
+    const keepAlive = setTimeout(() => undefined, 2000);
     try {
       const f = fixture("Parallel", 30, stopEarly, { map() { assert.fail("cancelled call started"); } }, async (ctx, value) => {
-        if (!ctx.signal().aborted) await new Promise<void>(resolve => ctx.signal().addEventListener("abort", () => resolve(), { once: true }));
+        if (!ctx.signal().aborted) await new Promise<void>(resolve => { ctx.signal().addEventListener("abort", () => { resolve(); }, { once: true }); });
         return value;
       });
       const result = await f.invoke(7);
@@ -80,5 +83,27 @@ for (const stopEarly of [false, true]) {
       assert(result.second.err instanceof CallNotStartedError);
       assert(result.second.err.cause instanceof (stopEarly ? CallGroupStoppedError : ContextDeadlineExceededError));
     } finally { clearTimeout(keepAlive); }
+  });
+}
+
+for (const mode of ["Parallel", "Sequential"] as const) {
+  for (const stopEarly of [false, true]) {
+    await test(`CallGroup running call reports why the group ended (${mode}, ${String(stopEarly)})`, async () => {
+      const keepAlive = setTimeout(() => undefined, 2000);
+      try {
+        const f = fixture(mode, 50, stopEarly, { async map() { await new Promise(resolve => setTimeout(resolve, 10)); } });
+        const result = await f.invoke(7);
+        assert(result.first.ok());
+        const expected = !stopEarly ? ContextDeadlineExceededError : mode === "Parallel" ? CallGroupStoppedError : CallNotStartedError;
+        assert(result.second.err instanceof expected, String(result.second.err));
+      } finally { clearTimeout(keepAlive); }
+    });
+  }
+  await test(`CallGroup request error fails only its call (${mode})`, async () => {
+    const refused = new Error("no such shop");
+    const f = fixture(mode, 1000, false, echo, () => { throw refused; });
+    const result = await f.invoke(3);
+    assert(result.first.ok());
+    assert.equal(result.second.err, refused);
   });
 }
