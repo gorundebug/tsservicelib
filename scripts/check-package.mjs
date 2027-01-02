@@ -40,13 +40,21 @@ const requiredExports = [
   "./runtime/telemetry",
   "./runtime/testmetrics",
   "./runtime/testlog",
+  "./runtime/teststreams",
+  "./datasource/http/testhttpsource",
+  "./datasource/grpc/testgrpcsource",
+  "./datasink/http/testhttpsink",
+  "./datasink/grpc/testgrpcsink",
   "./runtime/testtracing",
   "./datasource/rabbitmq",
   "./datasink/rabbitmq",
   "./datasource/redisstreams",
   "./datasink/redisstreams",
   "./datasource/pulsar",
-  "./datasink/pulsar"
+  "./datasink/pulsar",
+  "./dataquery",
+  "./dataquery/postgresqlkysely",
+  "./dataquery/s3aws"
 ];
 
 assert.equal(packageJson.type, "module", "the published package must be ESM");

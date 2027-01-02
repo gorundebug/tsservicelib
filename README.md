@@ -340,6 +340,23 @@ nothing by itself.
 A call inside another transaction of the same connector joins it. A Transaction
 cannot be called from a Temporal Workflow, only from an Activity.
 
+## Tests Of Business Functions
+
+These modules call a business function in the order of the runtime, without a running service.
+The generator puts ready test scaffolds that use them next to your functions.
+
+| Module | For | What it gives |
+|---|---|---|
+| `@gorundebug/tsservicelib/runtime/teststreams` | operator functions and makers | an environment, a stream, a collector, and SubStreams and Transactions that answer with your function |
+| `@gorundebug/tsservicelib/datasource/http/testhttpsource` | handlers of an HTTP source | runs one request; your function stands for the graph behind the source |
+| `@gorundebug/tsservicelib/datasource/grpc/testgrpcsource` | handlers of a gRPC source | the same for every mode of a gRPC method |
+| `@gorundebug/tsservicelib/datasink/http/testhttpsink` | handlers of an HTTP sink | sends a value to your server function |
+| `@gorundebug/tsservicelib/datasink/grpc/testgrpcsink` | handlers of a gRPC sink | the same for every mode of a gRPC method |
+
+A source test also finds two typical mistakes: a result callback that is registered too late,
+and a message id that has no callback. Both appear in `unknownMessageIds`. When the graph returns nothing,
+the request ends at once, as after a timeout.
+
 ## Endpoint lifecycle
 
 [Endpoint lifecycle](docs/endpoint-lifecycle.md) describes Begin rejection, successful completion, result callbacks,

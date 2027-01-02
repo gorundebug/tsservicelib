@@ -140,6 +140,26 @@
       "types": "./dist/runtime/testlog/index.d.ts",
       "import": "./dist/runtime/testlog/index.js"
     },
+    "./runtime/teststreams": {
+      "types": "./dist/runtime/teststreams/index.d.ts",
+      "import": "./dist/runtime/teststreams/index.js"
+    },
+    "./datasource/http/testhttpsource": {
+      "types": "./dist/datasource/http/testhttpsource/index.d.ts",
+      "import": "./dist/datasource/http/testhttpsource/index.js"
+    },
+    "./datasource/grpc/testgrpcsource": {
+      "types": "./dist/datasource/grpc/testgrpcsource/index.d.ts",
+      "import": "./dist/datasource/grpc/testgrpcsource/index.js"
+    },
+    "./datasink/http/testhttpsink": {
+      "types": "./dist/datasink/http/testhttpsink/index.d.ts",
+      "import": "./dist/datasink/http/testhttpsink/index.js"
+    },
+    "./datasink/grpc/testgrpcsink": {
+      "types": "./dist/datasink/grpc/testgrpcsink/index.d.ts",
+      "import": "./dist/datasink/grpc/testgrpcsink/index.js"
+    },
     "./runtime/testtracing": {
       "types": "./dist/runtime/testtracing/index.d.ts",
       "import": "./dist/runtime/testtracing/index.js"

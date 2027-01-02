@@ -12,6 +12,7 @@ const requiredRuntimePackages = [
   "store",
   "testmetrics",
   "testlog",
+  "teststreams",
   "testtracing",
   "telemetry"
 ];
